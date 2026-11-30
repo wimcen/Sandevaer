@@ -228,7 +228,7 @@ def main():
     if test:
         send(topic, "Test fra Været på Sande", "Varslene virker! Du får morgenmelding hver dag og varsel ved fint vær, mye regn, vind, kulde, snø, høy vannstand og badevær.", ["white_check_mark"], 3)
 
-    if test or (na.hour >= MORGEN_TIME and st.get("morgen") != idag.isoformat()):
+    if test or (MORGEN_TIME <= na.hour < MORGEN_TIME + 3 and st.get("morgen") != idag.isoformat()):
         tittel, tekst = morgen(w, m, tab, idag)
         send(topic, tittel, tekst, ["sunrise"], 2, idag.isoformat())
         if not test:
