@@ -1,0 +1,41 @@
+name: Værvarsler
+
+on:
+  schedule:
+    - cron: "41 * * * *"   # hver time
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "Send testmelding og morgenmelding nå"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: varsler
+  cancel-in-progress: false
+
+jobs:
+  varsle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Sjekk været og send varsler
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: python3 scripts/varsler.py ${{ inputs.test && 'test' || '' }}
+      - name: Husk hva som er sendt
+        if: always()
+        run: |
+          git config user.name "varsel-robot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/varsler-state.json 2>/dev/null || exit 0
+          git diff --cached --quiet && exit 0
+          git commit -m "Varsler sendt $(date -u +%F)"
+          for i in 1 2 3 4 5; do
+            git pull --rebase -X theirs origin main && git push && break
+            sleep 10
+          done
