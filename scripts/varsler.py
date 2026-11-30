@@ -217,7 +217,7 @@ def morgen(w, m, tab, idag):
 def main():
     topic = os.environ.get("NTFY_TOPIC", "").strip()
     if not topic:
-        sys.exit("Mangler NTFY_TOPIC")
+        print("NTFY_TOPIC er ikke satt ennå – hopper over."); return
     test = len(sys.argv) > 1 and sys.argv[1] == "test"
     na = datetime.now(TZ)
     idag = na.date()
