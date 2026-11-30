@@ -2,7 +2,7 @@ name: Hent målinger fra Sola
 
 on:
   schedule:
-    - cron: "23 3 * * *"   # hver natt ca. kl. 04–05 norsk tid
+    - cron: "23 */3 * * *"   # hver 3. time
   workflow_dispatch:
     inputs:
       fra:
