@@ -42,7 +42,7 @@ header p{margin:2px 0 14px;opacity:.85}
 .nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .nav button,.nav input{font:600 16px Barlow,sans-serif;height:44px;border-radius:10px;border:1px solid #ffffff55;background:#ffffff18;color:#fff;padding:0 14px}
 .nav input{color-scheme:dark;min-width:150px;flex:1;max-width:220px}
-@media(max-width:600px){.nav{flex-wrap:nowrap}.nav button{padding:0 12px}.nav .lg{display:none}}
+@media(max-width:600px){.nav{flex-wrap:nowrap;gap:6px}.nav button{padding:0 12px;flex:none}.nav input{min-width:0;padding:0 8px}.nav .lg{display:none}}
 .nav button:focus-visible,.nav input:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 .day{font-family:"Barlow Semi Condensed";font-size:clamp(20px,4vw,26px);margin:14px 0 0;font-weight:600}
 .src{font-size:14px;opacity:.85;margin-top:4px}
@@ -108,6 +108,7 @@ svg .lab{fill:var(--ink);font-weight:600}
    <input id="date" type="date" aria-label="Velg dato">
    <button id="next" aria-label="Neste dag"><span class="lg">Neste </span>›</button>
    <button id="today">I dag</button>
+   <button id="reload" aria-label="Oppdater" title="Oppdater"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg></button>
   </div>
   <div class="day" id="dayname"></div>
   <div class="src" id="src"></div>
@@ -464,6 +465,10 @@ async function load(d){
 $('prev').onclick=()=>load(add(cur,-1));
 $('next').onclick=()=>load(add(cur,1));
 $('today').onclick=()=>load(today());
+$('reload').onclick=()=>{location.replace(location.pathname+'?t='+Date.now()+'#'+cur)};
+let hiddenAt=0;document.addEventListener('visibilitychange',()=>{if(document.hidden){hiddenAt=Date.now();return}
+ if(hiddenAt&&Date.now()-hiddenAt>15*60e3){location.replace(location.pathname+'?t='+Date.now()+'#'+(cur===lastToday?today():cur))}});
+const lastToday=today();
 $('date').max=add(today(),7);$('date').min='1940-01-01';
 $('date').onchange=e=>{if(e.target.value)load(e.target.value)};
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(/^\d{4}-\d\d-\d\d$/.test(h)&&h!==cur)load(h)});
