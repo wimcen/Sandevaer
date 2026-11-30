@@ -67,6 +67,19 @@ tr.night td{color:var(--mute)}
 .hi b{color:var(--acc)}
 .note{font-size:13px;color:var(--mute)}
 .msg{padding:14px;border-radius:10px;background:var(--sand)}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:8px}
+.cal .h{font-size:13px;color:var(--mute);text-align:center}
+.cal button{font:inherit;color:var(--ink);border:0;cursor:pointer;border-radius:9px;padding:6px 6px;min-height:68px;background:var(--card);display:flex;flex-direction:column;align-items:flex-start;gap:1px;font-size:12px;line-height:1.25;text-align:left}
+.cal button:focus-visible{outline:3px solid var(--sea);outline-offset:1px}
+.cal b{font:600 16px "Barlow Semi Condensed"}
+.cal .cur{box-shadow:inset 0 0 0 2px var(--acc)}
+.s{background:color-mix(in srgb,var(--sun) 60%,var(--bg))!important}
+.p{background:color-mix(in srgb,var(--sun) 28%,var(--bg))!important}
+.c{background:color-mix(in srgb,var(--mute) 14%,var(--bg))!important}
+.o{background:color-mix(in srgb,var(--mute) 32%,var(--bg))!important}
+.r{background:color-mix(in srgb,var(--sea) 40%,var(--bg))!important}
+.legend i.cs{width:14px;height:14px;border-radius:4px;vertical-align:-2px}
+@media(max-width:600px){.cal{gap:3px}.cal button{min-height:58px;padding:4px;font-size:11px}.cal .t2{display:none}}
 footer{border-top:1px solid var(--line);color:var(--mute);font-size:14px}
 footer a{color:var(--sea)}
 svg text{font:12px Barlow,sans-serif;fill:var(--mute)}
@@ -131,6 +144,14 @@ svg .lab{fill:var(--ink);font-weight:600}
  <div class="scroll"><table id="hours"></table></div>
 </div></section>
 
+<section class="band" style="padding-top:0"><div class="wrap">
+ <h2 id="monthtitle">Hele måneden</h2>
+ <p class="sub" id="monthsum"></p>
+ <div class="cal" id="cal"></div>
+ <div class="legend"><span><i class="cs s"></i>Sol</span><span><i class="cs p"></i>Sol og skyer</span><span><i class="cs c"></i>Mest skyet</span><span><i class="cs o"></i>Overskyet</span><span><i class="cs r"></i>Regn (3 mm+)</span></div>
+ <p class="note">Trykk på en dag for å åpne den. Tallene er makstemperatur og nedbør.</p>
+</div></section>
+
 <section class="band" style="background:var(--card)"><div class="wrap">
  <h2>Samme dag tidligere år</h2>
  <div class="scroll"><table id="years"></table></div>
@@ -162,6 +183,23 @@ const cmp=d=>d==null?'–':DIRS[Math.round(d/45)%8];
 const BF=[[0.3,'Stille'],[1.6,'Flau vind'],[3.4,'Svak vind'],[5.5,'Lett bris'],[8,'Laber bris'],[10.8,'Frisk bris'],[13.9,'Liten kuling'],[17.2,'Stiv kuling'],[20.8,'Sterk kuling'],[24.5,'Liten storm'],[28.5,'Full storm'],[32.7,'Sterk storm'],[1e9,'Orkan']];
 const bf=v=>v==null?'':BF.find(b=>v<b[0])[1];
 const WC={0:'Klart',1:'Lettskyet',2:'Delvis skyet',3:'Overskyet',45:'Tåke',48:'Rimtåke',51:'Lett yr',53:'Yr',55:'Tett yr',56:'Underkjølt yr',57:'Underkjølt yr',61:'Lett regn',63:'Regn',65:'Kraftig regn',66:'Underkjølt regn',67:'Underkjølt regn',71:'Lett snø',73:'Snø',75:'Kraftig snø',77:'Snøkorn',80:'Regnbyger',81:'Kraftige byger',82:'Voldsomme byger',85:'Snøbyger',86:'Kraftige snøbyger',95:'Torden',96:'Torden med hagl',99:'Torden med hagl'};
+const SNOW=c=>(c>=71&&c<=77)||c===85||c===86;
+function sky(cl){return cl==null?'':cl<25?'Sol':cl<50?'Sol og skyer':cl<75?'Mest skyet':'Overskyet'}
+function dayLabel(cl,p,code){
+ const s=sky(cl),sn=SNOW(code),w=sn?'snø':'regn';
+ if(p==null)return s||'–';
+ if(p>=10)return sn?'Snøvær':'Regnvær';
+ if(p>=3)return cl>=75?(sn?'Snø':'Regn'):`${s}, ${w}`;
+ if(p>=0.5)return `${s}, litt ${w}`;
+ return s;
+}
+function dayCls(cl,p){return p>=3?'r':cl<25?'s':cl<50?'p':cl<75?'c':'o'}
+function hourLabel(code,cl,p,day){
+ if(p>=0.1&&code>=50)return WC[code]??'Nedbør';
+ if(code===45||code===48)return WC[code];
+ if(cl==null)return '–';
+ return cl<20?(day?'Sol':'Klart'):cl<50?(day?'Sol og skyer':'Lettskyet'):cl<85?'Delvis skyet':'Overskyet';
+}
 const MON=['januar','februar','mars','april','mai','juni','juli','august','september','oktober','november','desember'];
 const WD=['søndag','mandag','tirsdag','onsdag','torsdag','fredag','lørdag'];
 const spdCol=v=>v>=13.9?'var(--acc)':v>=8?'var(--sea)':'var(--mute)';
@@ -170,7 +208,7 @@ const arrow=(dir,v,size=16)=>dir==null?'':`<svg class="arr" viewBox="-8 -8 16 16
 async function getJSON(u){const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()}
 async function weather(d){
  const H='temperature_2m,relative_humidity_2m,precipitation,cloud_cover,weather_code,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,sunshine_duration';
- const D='weather_code,sunrise,sunset,daylight_duration,sunshine_duration,precipitation_sum,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant';
+ const D='weather_code,cloud_cover_mean,sunrise,sunset,daylight_duration,sunshine_duration,precipitation_sum,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant';
  const q=`?latitude=${LAT}&longitude=${LON}&start_date=${d}&end_date=${d}&hourly=${H}&daily=${D}&wind_speed_unit=ms&timezone=${TZ}`;
  const FC='https://api.open-meteo.com/v1/forecast',AR='https://archive-api.open-meteo.com/v1/archive',HF='https://historical-forecast-api.open-meteo.com/v1/forecast';
  const order=daysAgo(d)<=20?[FC,HF,AR]:[AR,HF,FC];
@@ -192,7 +230,7 @@ async function tides(d){
 async function years(d){
  const [y,m,dd]=d.split('-');const out=[];
  for(let i=1;i<=5;i++){const yy=+y-i;if(m==='02'&&dd==='29')continue;out.push(`${yy}-${m}-${dd}`)}
- const res=await Promise.all(out.map(x=>getJSON(`https://archive-api.open-meteo.com/v1/archive?latitude=${LAT}&longitude=${LON}&start_date=${x}&end_date=${x}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,sunshine_duration,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant&wind_speed_unit=ms&timezone=${TZ}`).catch(()=>null)));
+ const res=await Promise.all(out.map(x=>getJSON(`https://archive-api.open-meteo.com/v1/archive?latitude=${LAT}&longitude=${LON}&start_date=${x}&end_date=${x}&daily=weather_code,cloud_cover_mean,temperature_2m_max,temperature_2m_min,precipitation_sum,sunshine_duration,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant&wind_speed_unit=ms&timezone=${TZ}`).catch(()=>null)));
  return res.filter(Boolean).map(r=>r.daily);
 }
 function cacheGet(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
@@ -290,7 +328,7 @@ function render(){
  const k=[];
  if(dl){
   const maxI=h.wind_gusts_10m.indexOf(Math.max(...h.wind_gusts_10m.filter(v=>v!=null)));
-  k.push(['Været',WC[dl.weather_code[0]]??'–','']);
+  k.push(['Været',dayLabel(dl.cloud_cover_mean[0],dl.precipitation_sum[0],dl.weather_code[0]),`skydekke ${f0(dl.cloud_cover_mean[0])} % i snitt`]);
   k.push(['Temperatur',`${f1(dl.temperature_2m_min[0])}° / ${f1(dl.temperature_2m_max[0])}°`,'min / maks']);
   k.push(['Sterkeste vind',`${f1(dl.wind_speed_10m_max[0])} m/s`,`${bf(dl.wind_speed_10m_max[0])}, mest fra ${cmp(dl.wind_direction_10m_dominant[0])}`]);
   k.push(['Kraftigste kast',`${f1(dl.wind_gusts_10m_max[0])} m/s`,maxI>=0?`kl. ${pad(maxI)}`:'']);
@@ -314,20 +352,55 @@ function render(){
  if(h){
   const sr=dl?minOf(dl.sunrise[0])/60:6,ss=dl?minOf(dl.sunset[0])/60:18,mh=m?.hourly;
   $('hours').innerHTML=`<thead><tr><th>Kl.</th><th>Vær</th><th>Temp</th><th>Vind</th><th>Kast</th><th>Nedbør</th><th>Skyer</th><th>Bølger</th><th>Sjø</th><th>Trykk</th></tr></thead><tbody>`+
-  h.time.map((tm,i)=>`<tr class="${i+1<=sr||i>=ss?'night':''}"><td>${pad(i)}</td><td style="text-align:left">${esc(WC[h.weather_code[i]]??'–')}</td><td>${f1(h.temperature_2m[i])}°</td><td>${arrow(h.wind_direction_10m[i],h.wind_speed_10m[i])} ${cmp(h.wind_direction_10m[i])} ${f1(h.wind_speed_10m[i])}</td><td>${f1(h.wind_gusts_10m[i])}</td><td>${f1(h.precipitation[i])}</td><td>${f0(h.cloud_cover[i])} %</td><td>${mh?f1(mh.wave_height[i])+' m':'–'}</td><td>${mh?f1(mh.sea_surface_temperature[i])+'°':'–'}</td><td>${f0(h.pressure_msl[i])}</td></tr>`).join('')+'</tbody>';
+  h.time.map((tm,i)=>`<tr class="${i+1<=sr||i>=ss?'night':''}"><td>${pad(i)}</td><td style="text-align:left">${esc(hourLabel(h.weather_code[i],h.cloud_cover[i],h.precipitation[i],i+1>sr&&i<ss))}</td><td>${f1(h.temperature_2m[i])}°</td><td>${arrow(h.wind_direction_10m[i],h.wind_speed_10m[i])} ${cmp(h.wind_direction_10m[i])} ${f1(h.wind_speed_10m[i])}</td><td>${f1(h.wind_gusts_10m[i])}</td><td>${f1(h.precipitation[i])}</td><td>${f0(h.cloud_cover[i])} %</td><td>${mh?f1(mh.wave_height[i])+' m':'–'}</td><td>${mh?f1(mh.sea_surface_temperature[i])+'°':'–'}</td><td>${f0(h.pressure_msl[i])}</td></tr>`).join('')+'</tbody>';
  } else $('hours').innerHTML='';
  draws.forEach(d=>d());
 }
 function renderYears(ys){
- $('years').innerHTML=ys.length?`<thead><tr><th>År</th><th>Vær</th><th>Temp</th><th>Vind</th><th>Kast</th><th>Nedbør</th><th>Sol</th></tr></thead><tbody>`+ys.map(d=>`<tr><td>${esc(d.time[0].slice(0,4))}</td><td style="text-align:left">${esc(WC[d.weather_code[0]]??'–')}</td><td>${f1(d.temperature_2m_min[0])}° / ${f1(d.temperature_2m_max[0])}°</td><td>${cmp(d.wind_direction_10m_dominant[0])} ${f1(d.wind_speed_10m_max[0])}</td><td>${f1(d.wind_gusts_10m_max[0])}</td><td>${f1(d.precipitation_sum[0])} mm</td><td>${hrs(d.sunshine_duration[0])} t</td></tr>`).join('')+'</tbody>':'<tbody><tr><td>Ingen data</td></tr></tbody>';
+ $('years').innerHTML=ys.length?`<thead><tr><th>År</th><th>Vær</th><th>Temp</th><th>Vind</th><th>Kast</th><th>Nedbør</th><th>Sol</th></tr></thead><tbody>`+ys.map(d=>`<tr><td>${esc(d.time[0].slice(0,4))}</td><td style="text-align:left">${esc(dayLabel(d.cloud_cover_mean[0],d.precipitation_sum[0],d.weather_code[0]))}</td><td>${f1(d.temperature_2m_min[0])}° / ${f1(d.temperature_2m_max[0])}°</td><td>${cmp(d.wind_direction_10m_dominant[0])} ${f1(d.wind_speed_10m_max[0])}</td><td>${f1(d.wind_gusts_10m_max[0])}</td><td>${f1(d.precipitation_sum[0])} mm</td><td>${hrs(d.sunshine_duration[0])} t</td></tr>`).join('')+'</tbody>':'<tbody><tr><td>Ingen data</td></tr></tbody>';
 }
+
+let curMonth=null,monthData=null;
+async function month(ym){
+ const [y,m]=ym.split('-').map(Number);
+ const first=`${ym}-01`,last=iso(new Date(y,m,0)),cap=add(today(),7),end=last<cap?last:cap;
+ if(first>cap||first<'1940-01-01')return null;
+ const DV='weather_code,cloud_cover_mean,temperature_2m_max,precipitation_sum,sunshine_duration';
+ const q=(a,b)=>`?latitude=${LAT}&longitude=${LON}&start_date=${a}&end_date=${b}&daily=${DV}&timezone=${TZ}`;
+ const by={};
+ const put=j=>{if(!j?.daily)return;j.daily.time.forEach((t,i)=>{if(j.daily.temperature_2m_max[i]==null||by[t])return;by[t]={};for(const k of DV.split(','))by[t][k]=j.daily[k][i]})};
+ const arEnd=add(today(),-1);
+ if(first<=arEnd)put(await getJSON(`https://archive-api.open-meteo.com/v1/archive${q(first,end<arEnd?end:arEnd)}`).catch(()=>null));
+ const fcStart=add(today(),-20);
+ if(end>=fcStart)put(await getJSON(`https://api.open-meteo.com/v1/forecast${q(first>fcStart?first:fcStart,end)}`).catch(()=>null));
+ const miss=Object.keys(by).length<daysAgo(first)&&first<=arEnd;
+ if(miss)put(await getJSON(`https://historical-forecast-api.open-meteo.com/v1/forecast${q(first,end<arEnd?end:arEnd)}`).catch(()=>null));
+ return {first,last,by};
+}
+function renderMonth(){
+ const M=monthData,dt=parse(cur);
+ $('monthtitle').textContent=`Hele ${MON[dt.getMonth()]} ${dt.getFullYear()}`;
+ if(!M){$('cal').innerHTML='';$('monthsum').textContent='Ingen data for denne måneden.';return}
+ const off=(parse(M.first).getDay()+6)%7;
+ let h=['ma','ti','on','to','fr','lø','sø'].map(x=>`<div class="h">${x}</div>`).join('')+'<div></div>'.repeat(off);
+ const cnt={s:0,p:0,c:0,o:0,r:0};let rain=0,sun=0,n=0,dry=0;
+ for(let d=M.first;d<=M.last;d=add(d,1)){
+  const x=M.by[d],num=+d.slice(8);
+  if(!x){h+=`<button data-d="${d}" class="${d===cur?'cur':''}"><b>${num}</b></button>`;continue}
+  const cl=dayCls(x.cloud_cover_mean,x.precipitation_sum);cnt[cl]++;n++;rain+=x.precipitation_sum||0;sun+=x.sunshine_duration||0;if((x.precipitation_sum||0)<0.5)dry++;
+  h+=`<button data-d="${d}" class="${cl} ${d===cur?'cur':''}" title="${esc(dayLabel(x.cloud_cover_mean,x.precipitation_sum,x.weather_code))}"><b>${num}</b><span>${f0(x.temperature_2m_max)}°</span><span class="t2">${(x.precipitation_sum||0)>=0.1?f1(x.precipitation_sum)+' mm':'tørt'}</span></button>`;
+ }
+ $('cal').innerHTML=h;
+ $('monthsum').textContent=n?`${dry} tørre dager av ${n}. ${cnt.s} soldager, ${cnt.p} med sol og skyer, ${cnt.c+cnt.o} skyete og ${cnt.r} med regn. Totalt ${f0(rain)} mm nedbør.`:'Ingen data for denne måneden.';
+}
+$('cal').addEventListener('click',e=>{const b=e.target.closest('button[data-d]');if(b)load(b.dataset.d)});
 
 async function load(d){
  cur=d;$('date').value=d;
  if(location.hash!=='#'+d)history.replaceState(null,'','#'+d);
  $('next').disabled=d>=add(today(),7);
  $('main').classList.add('loading');
- const key='sv2:'+d,old=daysAgo(d)>10;
+ const key='sv3:'+d,old=daysAgo(d)>10;
  let c=old?cacheGet(key):null;
  if(!c){
   const [w,m,t]=await Promise.all([weather(d).catch(()=>null),marine(d).catch(()=>null),tides(d).catch(()=>null)]);
@@ -335,6 +408,9 @@ async function load(d){
  }
  if(cur!==d)return;
  data=c;render();$('main').classList.remove('loading');
+ const ym=d.slice(0,7);
+ if(ym!==curMonth){curMonth=ym;const mk='svm1:'+ym,mOld=daysAgo(add(ym+'-01',31))>10;let M=mOld?cacheGet(mk):null;if(!M){M=await month(ym).catch(()=>null);if(mOld&&M&&Object.keys(M.by).length)cacheSet(mk,M)}if(curMonth===ym){monthData=M;renderMonth()}}
+ else renderMonth();
  const ys=await years(d);if(cur===d)renderYears(ys);
 }
 $('prev').onclick=()=>load(add(cur,-1));
