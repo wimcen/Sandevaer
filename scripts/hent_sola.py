@@ -130,8 +130,14 @@ def main():
     a = sys.argv[1] if len(sys.argv) > 1 else f"{prev:%Y-%m}"
     b = sys.argv[2] if len(sys.argv) > 2 else f"{now:%Y-%m}"
     os.makedirs(OUT, exist_ok=True)
+    feil = 0
     for y, m in months(a, b):
-        days = build_month(client_id, y, m)
+        try:
+            days = build_month(client_id, y, m)
+        except Exception as e:  # en måned som feiler skal ikke stoppe resten
+            feil += 1
+            print(f"{y:04d}-{m:02d}: FEIL {e}")
+            continue
         path = os.path.join(OUT, f"{y:04d}-{m:02d}.json")
         if not days:
             print(f"{y:04d}-{m:02d}: ingen data")
@@ -139,7 +145,8 @@ def main():
         with open(path, "w", encoding="utf-8") as f:
             json.dump({"s": STATION, "navn": "Stavanger - Sola", "d": days}, f, separators=(",", ":"))
         print(f"{y:04d}-{m:02d}: {len(days)} dager")
-        time.sleep(0.5)
+        time.sleep(0.3)
+    print(f"Ferdig. Måneder med feil: {feil}")
 
 
 if __name__ == "__main__":

@@ -23,30 +23,32 @@ concurrency:
 jobs:
   hent:
     runs-on: ubuntu-latest
+    timeout-minutes: 150
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+      - uses: actions/checkout@v5
       - name: Hent data fra MET Frost
         env:
           FROST_CLIENT_ID: ${{ secrets.FROST_CLIENT_ID }}
         run: python3 scripts/hent_sola.py ${{ inputs.fra }} ${{ inputs.til }}
       - name: Lagre endringer
         id: commit
+        if: always()
         run: |
           git config user.name "sola-robot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/sola
           if git diff --cached --quiet; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
-          else
-            git commit -m "Målinger fra Sola $(date -u +%F)"
-            git push
-            echo "changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+          git commit -m "Målinger fra Sola $(date -u +%F)"
+          for i in 1 2 3 4 5; do
+            git pull --rebase -X theirs origin main && git push && break
+            sleep 10
+          done
+          echo "changed=true" >> "$GITHUB_OUTPUT"
       - name: Oppdater nettsiden
-        if: steps.commit.outputs.changed == 'true'
+        if: always() && steps.commit.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh api -X POST "repos/${{ github.repository }}/pages/builds" || true
