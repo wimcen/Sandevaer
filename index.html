@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Været på Sande</title>
+<meta name="theme-color" content="#0e5d6e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sandevær">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: rolig loggbok for kysten — fakta først, lest på telefonen ved frokostbordet
+   IDEA: en skipsdagbok / tidevannstabell for én dag ved Sandestranden
+   PICTURE: døgnstripe med vindpiler time for time over vindkurven, natt skyggelagt
+   COLOUR and TYPE: havblå bånd, sandfarget støtte, korallrødt for vindkast og høyvann; Barlow Semi Condensed + Barlow
+   LAYOUT: datobånd øverst, nøkkeltall, vind, tidevann, sol/skyer/regn, bølger, timetabell, i fjor, kilder */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b1a20);--ink:light-dark(#10232b,#e4eef0);--mute:light-dark(#5a6f77,#93a9ae);
+--line:light-dark(#dbe5e8,#1f3740);--sea:light-dark(#0e5d6e,#3fb3c9);--band:light-dark(#0e5d6e,#0f3a45);
+--sand:light-dark(#f1e7d3,#2b2a22);--acc:light-dark(#e2502c,#ff7a55);--sun:light-dark(#f2b632,#e9b740);--card:light-dark(#f6f9fa,#11252c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Barlow Semi Condensed",Barlow,sans-serif}
+h2{font-size:22px;line-height:1.1;margin:0 0 4px;font-weight:600}
+.band{padding:clamp(22px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1100px;margin:0 auto}
+header{background:var(--band);color:#fff;padding:calc(env(safe-area-inset-top) + 18px) max(5vw,16px) 20px}
+header h1{font-size:clamp(30px,6vw,46px);line-height:1.05;margin:0;font-weight:700}
+header p{margin:2px 0 14px;opacity:.85}
+.nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.nav button,.nav input{font:600 16px Barlow,sans-serif;height:44px;border-radius:10px;border:1px solid #ffffff55;background:#ffffff18;color:#fff;padding:0 14px}
+.nav input{color-scheme:dark;min-width:150px}
+.nav button:focus-visible,.nav input:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.day{font-family:"Barlow Semi Condensed";font-size:clamp(20px,4vw,26px);margin:14px 0 0;font-weight:600}
+.sub{color:var(--mute);margin:0 0 12px;font-size:15px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:4px}
+.k{background:var(--card);border-radius:12px;padding:12px 14px}
+.k b{display:block;font:600 28px/1.1 "Barlow Semi Condensed";white-space:nowrap}
+.k span{color:var(--mute);font-size:14px}
+.k small{display:block;color:var(--mute);font-size:13px}
+.fig{position:relative;min-height:300px;margin-top:8px}.fig.s{min-height:210px}.fig.t{min-height:150px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.shift{background:var(--sand);border-radius:10px;padding:10px 14px;margin:10px 0 0;font-size:15px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px;background:var(--sea)}
+.legend i.d{background:repeating-linear-gradient(90deg,var(--acc) 0 5px,transparent 5px 8px)}
+.legend i.p{background:repeating-linear-gradient(90deg,var(--mute) 0 5px,transparent 5px 8px)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:clamp(20px,4vw,48px)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-weight:600;color:var(--mute);font-size:13px;position:sticky;top:0;background:var(--bg)}
+td:first-child,th:first-child{text-align:left}
+tr.night td{color:var(--mute)}
+.arr{display:inline-block;width:16px;height:16px;vertical-align:-3px}
+.tide{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.tide div{background:var(--card);border-radius:10px;padding:6px 12px;font-size:15px;white-space:nowrap}
+.tide b{font-family:"Barlow Semi Condensed";font-size:19px}
+.hi b{color:var(--acc)}
+.note{font-size:13px;color:var(--mute)}
+.msg{padding:14px;border-radius:10px;background:var(--sand)}
+footer{border-top:1px solid var(--line);color:var(--mute);font-size:14px}
+footer a{color:var(--sea)}
+svg text{font:12px Barlow,sans-serif;fill:var(--mute)}
+svg .lab{fill:var(--ink);font-weight:600}
+.loading{opacity:.45;transition:opacity .2s}
+@media(prefers-reduced-motion:reduce){.loading{transition:none}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:5px 5px}}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <h1>Været på Sande</h1>
+  <p>Randaberg · Sandestranden · historikk og varsel</p>
+  <div class="nav">
+   <button id="prev" aria-label="Forrige dag">‹ Forrige</button>
+   <input id="date" type="date" aria-label="Velg dato">
+   <button id="next" aria-label="Neste dag">Neste ›</button>
+   <button id="today">I dag</button>
+  </div>
+  <div class="day" id="dayname"></div>
+ </div>
+</header>
+
+<main id="main">
+<section class="band"><div class="wrap">
+ <div class="kpis" id="kpis"></div>
+ <p class="shift" id="shift" hidden></p>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+ <h2>Vind gjennom døgnet</h2>
+ <p class="sub">Pilene viser hvor vinden blåser mot. Skyggelagt felt er mørketid.</p>
+ <div class="fig" id="wind"><svg></svg></div>
+ <div class="legend"><span><i></i>Middelvind m/s</span><span><i class="d"></i>Vindkast m/s</span></div>
+</div></section>
+
+<section class="band" style="background:var(--sand)"><div class="wrap grid2">
+ <div>
+  <h2>Flo og fjære</h2>
+  <p class="sub" id="tidesub">Sandestranden, korrigert fra målestasjonen i Stavanger. Sjøkartnull.</p>
+  <div class="tide" id="tidetab"></div>
+  <div class="fig s" id="tide"><svg></svg></div>
+  <div class="legend"><span><i></i>Målt vannstand</span><span><i class="p"></i>Beregnet tidevann</span></div>
+ </div>
+ <div>
+  <h2>Bølger og sjø</h2>
+  <p class="sub">Havmodell for nærmeste punkt til sjøs utenfor Sande.</p>
+  <div class="fig s" id="waves"><svg></svg></div>
+  <div class="legend"><span><i></i>Bølgehøyde m</span><span><i class="d"></i>Dønning m</span></div>
+ </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+ <h2>Sol, skyer og nedbør</h2>
+ <p class="sub" id="sunsub"></p>
+ <div class="fig t" id="sky"><svg></svg></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+ <h2>Time for time</h2>
+ <div class="scroll"><table id="hours"></table></div>
+</div></section>
+
+<section class="band" style="background:var(--card)"><div class="wrap">
+ <h2>Samme dag tidligere år</h2>
+ <div class="scroll"><table id="years"></table></div>
+</div></section>
+</main>
+
+<footer class="band"><div class="wrap">
+ <p>Vær: <a href="https://open-meteo.com/">Open-Meteo</a> (værmodeller og ERA5-arkiv, CC BY 4.0). Bølger og sjøtemperatur: Open-Meteo Marine (modell, ikke målt på stranden). Tidevann og vannstand: <a href="https://vannstand.kartverket.no/">Kartverket</a> (CC BY 4.0).</p>
+ <p>Værhistorikk fra 1940, bølger fra oktober 2021, sjøtemperatur fra 2022. De siste dagene kan bli justert når arkivet oppdateres.</p>
+</div></footer>
+
+<script>
+{
+const LAT=59.013,LON=5.600,SLAT=59.02,SLON=5.575,TZ='Europe%2FOslo';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const add=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return iso(d)};
+const today=()=>iso(new Date());
+const daysAgo=s=>Math.round((parse(today())-parse(s))/864e5);
+const f1=v=>v==null||isNaN(v)?'–':(Math.round(v*10)/10).toLocaleString('nb-NO');
+const f0=v=>v==null||isNaN(v)?'–':Math.round(v).toLocaleString('nb-NO');
+const hm=s=>s?s.slice(11,16):'–';
+const hrs=v=>v==null?'–':(v/3600).toLocaleString('nb-NO',{maximumFractionDigits:1});
+const DIRS=['N','NØ','Ø','SØ','S','SV','V','NV'];
+const cmp=d=>d==null?'–':DIRS[Math.round(d/45)%8];
+const BF=[[0.3,'Stille'],[1.6,'Flau vind'],[3.4,'Svak vind'],[5.5,'Lett bris'],[8,'Laber bris'],[10.8,'Frisk bris'],[13.9,'Liten kuling'],[17.2,'Stiv kuling'],[20.8,'Sterk kuling'],[24.5,'Liten storm'],[28.5,'Full storm'],[32.7,'Sterk storm'],[1e9,'Orkan']];
+const bf=v=>v==null?'':BF.find(b=>v<b[0])[1];
+const WC={0:'Klart',1:'Lettskyet',2:'Delvis skyet',3:'Overskyet',45:'Tåke',48:'Rimtåke',51:'Lett yr',53:'Yr',55:'Tett yr',56:'Underkjølt yr',57:'Underkjølt yr',61:'Lett regn',63:'Regn',65:'Kraftig regn',66:'Underkjølt regn',67:'Underkjølt regn',71:'Lett snø',73:'Snø',75:'Kraftig snø',77:'Snøkorn',80:'Regnbyger',81:'Kraftige byger',82:'Voldsomme byger',85:'Snøbyger',86:'Kraftige snøbyger',95:'Torden',96:'Torden med hagl',99:'Torden med hagl'};
+const MON=['januar','februar','mars','april','mai','juni','juli','august','september','oktober','november','desember'];
+const WD=['søndag','mandag','tirsdag','onsdag','torsdag','fredag','lørdag'];
+const spdCol=v=>v>=13.9?'var(--acc)':v>=8?'var(--sea)':'var(--mute)';
+const arrow=(dir,v,size=16)=>dir==null?'':`<svg class="arr" viewBox="-8 -8 16 16" width="${size}" height="${size}"><g transform="rotate(${dir+180})"><path d="M0,-7 L4.5,3 L0,0.8 L-4.5,3Z" fill="${spdCol(v)}"/></g></svg>`;
+
+async function getJSON(u){const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()}
+async function weather(d){
+ const H='temperature_2m,relative_humidity_2m,precipitation,cloud_cover,weather_code,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,sunshine_duration';
+ const D='weather_code,sunrise,sunset,daylight_duration,sunshine_duration,precipitation_sum,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant';
+ const host=daysAgo(d)>80?'https://archive-api.open-meteo.com/v1/archive':'https://api.open-meteo.com/v1/forecast';
+ return getJSON(`${host}?latitude=${LAT}&longitude=${LON}&start_date=${d}&end_date=${d}&hourly=${H}&daily=${D}&wind_speed_unit=ms&timezone=${TZ}`);
+}
+async function marine(d){
+ if(d<'2021-10-01')return null;
+ return getJSON(`https://marine-api.open-meteo.com/v1/marine?latitude=${SLAT}&longitude=${SLON}&start_date=${d}&end_date=${d}&hourly=wave_height,wave_direction,wave_period,swell_wave_height,sea_surface_temperature&timezone=${TZ}&cell_selection=sea`);
+}
+async function tides(d){
+ const base=`https://vannstand.kartverket.no/tideapi.php?lat=${SLAT}&lon=${SLON}&fromtime=${d}T00:00&totime=${add(d,1)}T00:00&refcode=cd&lang=nb&tzone=1&dst=1&tide_request=locationdata`;
+ const [a,b]=await Promise.all([fetch(base+'&datatype=tab').then(r=>r.text()),fetch(base+'&datatype=all&interval=10').then(r=>r.text())]);
+ const P=new DOMParser();
+ const series=x=>{const doc=P.parseFromString(x,'text/xml'),o={};for(const s of doc.querySelectorAll('data')){o[s.getAttribute('type')]=[...s.querySelectorAll('waterlevel')].map(w=>({t:w.getAttribute('time'),v:+w.getAttribute('value'),f:w.getAttribute('flag')}))}return o};
+ return {tab:series(a).prediction||[],all:series(b)};
+}
+async function years(d){
+ const [y,m,dd]=d.split('-');const out=[];
+ for(let i=1;i<=5;i++){const yy=+y-i;if(m==='02'&&dd==='29')continue;out.push(`${yy}-${m}-${dd}`)}
+ const res=await Promise.all(out.map(x=>getJSON(`https://archive-api.open-meteo.com/v1/archive?latitude=${LAT}&longitude=${LON}&start_date=${x}&end_date=${x}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,sunshine_duration,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant&wind_speed_unit=ms&timezone=${TZ}`).catch(()=>null)));
+ return res.filter(Boolean).map(r=>r.daily);
+}
+function cacheGet(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
+function cacheSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+
+let cur=null,data=null;
+const draws=[];
+function fig(id,fn){const el=$(id),s=el.querySelector('svg');const draw=()=>{const W=s.clientWidth,H=s.clientHeight;if(W)s.innerHTML=fn(W,H)};draws.push(draw);new ResizeObserver(draw).observe(s);return draw}
+const minOf=t=>{const h=+t.slice(11,13),m=+t.slice(14,16);return h*60+m};
+
+function nightRects(x,top,h){
+ const dl=data?.w?.daily;if(!dl)return '';
+ const sr=minOf(dl.sunrise[0]),ss=minOf(dl.sunset[0]);
+ return `<rect x="${x(0)}" y="${top}" width="${Math.max(0,x(sr/60)-x(0))}" height="${h}" fill="var(--line)" opacity=".55"/><rect x="${x(ss/60)}" y="${top}" width="${Math.max(0,x(24)-x(ss/60))}" height="${h}" fill="var(--line)" opacity=".55"/>`;
+}
+function axisX(x,y,W){let s='';const st=W<520?6:3;for(let h=0;h<=24;h+=st)s+=`<text x="${x(h)}" y="${y}" text-anchor="middle">${pad(h%24)}</text>`;return s}
+function nowLine(x,top,bot){if(cur!==today())return '';const n=new Date(),h=n.getHours()+n.getMinutes()/60;return `<line x1="${x(h)}" x2="${x(h)}" y1="${top}" y2="${bot}" stroke="var(--acc)" stroke-width="1.5"/><text x="${x(h)+4}" y="${top+12}" class="lab" style="fill:var(--acc)">nå</text>`}
+function path(pts){return pts.filter(p=>p[1]!=null&&!isNaN(p[1])).map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+','+p[1].toFixed(1)).join('')}
+
+fig('wind',(W,H)=>{
+ const h=data?.w?.hourly;if(!h)return '';
+ const l=34,r=10,t=46,b=24,x=v=>l+v*(W-l-r)/24;
+ const mx=Math.max(10,...h.wind_gusts_10m.filter(v=>v!=null))*1.12;
+ const y=v=>H-b-(v/mx)*(H-b-t);
+ let s=nightRects(x,t,H-b-t);
+ for(let v=0;v<=mx;v+=5)s+=`<line x1="${l}" x2="${W-r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${l-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+ const X=i=>x(i+.5);
+ s+=`<path d="${path(h.wind_gusts_10m.map((v,i)=>[X(i),v==null?null:y(v)]))}" fill="none" stroke="var(--acc)" stroke-width="2" stroke-dasharray="5 3"/>`;
+ s+=`<path d="${path(h.wind_speed_10m.map((v,i)=>[X(i),v==null?null:y(v)]))}" fill="none" stroke="var(--sea)" stroke-width="3"/>`;
+ const st=W<520?2:1,sz=W<520?20:22;
+ for(let i=0;i<24;i+=st){const d=h.wind_direction_10m[i],v=h.wind_speed_10m[i];if(d==null)continue;
+  s+=`<g transform="translate(${X(i)},20) rotate(${d+180})"><path d="M0,-${sz/2} L${sz*.32},${sz*.22} L0,${sz*.05} L-${sz*.32},${sz*.22}Z" fill="${spdCol(v)}"/></g>`;
+  if(W>=520||i%4===0)s+=`<text x="${X(i)}" y="${y(v)-8}" text-anchor="middle" class="lab">${f0(v)}</text>`}
+ return s+axisX(x,H-6,W)+nowLine(x,t,H-b);
+});
+
+fig('tide',(W,H)=>{
+ const td=data?.t;if(!td)return '';
+ const obs=(td.all.observation||[]),pre=(td.all.prediction||[]),fc=(td.all.forecast||[]);
+ const all=[...obs,...pre,...fc].map(p=>p.v);if(!all.length)return '';
+ const l=34,r=10,t=24,b=24,x=v=>l+v*(W-l-r)/24;
+ const lo=Math.min(...all)-15,hi=Math.max(...all)+15,y=v=>H-b-(v-lo)/(hi-lo)*(H-b-t);
+ let s='';for(let v=Math.ceil(lo/25)*25;v<=hi;v+=25)s+=`<line x1="${l}" x2="${W-r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${l-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+ const P=a=>path(a.filter(p=>p.t.slice(0,10)===cur||minOf(p.t)===0).map(p=>[x(p.t.slice(0,10)===cur?minOf(p.t)/60:24),y(p.v)]));
+ s+=`<path d="${P(pre)}" fill="none" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="5 3"/>`;
+ if(fc.length)s+=`<path d="${P(fc)}" fill="none" stroke="var(--sea)" stroke-width="2" opacity=".5"/>`;
+ s+=`<path d="${P(obs)}" fill="none" stroke="var(--sea)" stroke-width="3"/>`;
+ for(const p of td.tab){if(p.t.slice(0,10)!==cur)continue;const X=x(minOf(p.t)/60),Y=y(p.v),up=p.f==='high';
+  s+=`<circle cx="${X}" cy="${Y}" r="4" fill="${up?'var(--acc)':'var(--sea)'}"/><text x="${X}" y="${up?Y-9:Y+17}" text-anchor="middle" class="lab">${hm(p.t)}</text>`}
+ return s+axisX(x,H-6,W)+nowLine(x,t,H-b);
+});
+
+fig('waves',(W,H)=>{
+ const h=data?.m?.hourly;if(!h)return `<text x="10" y="30" class="lab">Ingen bølgedata for denne datoen</text>`;
+ const l=34,r=10,t=24,b=24,x=v=>l+v*(W-l-r)/24;
+ const vals=[...h.wave_height,...h.swell_wave_height].filter(v=>v!=null);if(!vals.length)return `<text x="10" y="30" class="lab">Ingen bølgedata</text>`;
+ const mx=Math.max(1,...vals)*1.2,y=v=>H-b-(v/mx)*(H-b-t);
+ let s='';const stp=mx>4?1:.5;for(let v=0;v<=mx;v+=stp)s+=`<line x1="${l}" x2="${W-r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${l-6}" y="${y(v)+4}" text-anchor="end">${f1(v)}</text>`;
+ const X=i=>x(i+.5);
+ const top=path(h.wave_height.map((v,i)=>[X(i),v==null?null:y(v)]));
+ if(top)s+=`<path d="${top}L${X(23)},${y(0)}L${X(0)},${y(0)}Z" fill="var(--sea)" opacity=".15"/><path d="${top}" fill="none" stroke="var(--sea)" stroke-width="3"/>`;
+ s+=`<path d="${path(h.swell_wave_height.map((v,i)=>[X(i),v==null?null:y(v)]))}" fill="none" stroke="var(--acc)" stroke-width="2" stroke-dasharray="5 3"/>`;
+ return s+axisX(x,H-6,W)+nowLine(x,t,H-b);
+});
+
+fig('sky',(W,H)=>{
+ const h=data?.w?.hourly;if(!h)return '';
+ const l=70,r=10,x=v=>l+v*(W-l-r)/24,cw=(W-l-r)/24;
+ const rows=[['Sol',4],['Skyer',34],['Nedbør',64]];
+ let s=rows.map(([n,y])=>`<text x="0" y="${y+17}" class="lab">${n}</text>`).join('');
+ const pm=Math.max(2,...h.precipitation.filter(v=>v!=null));
+ for(let i=0;i<24;i++){
+  const sun=(h.sunshine_duration?.[i]||0)/3600,cl=(h.cloud_cover[i]??0)/100,p=h.precipitation[i]||0;
+  s+=`<rect x="${x(i)+1}" y="4" width="${cw-2}" height="24" rx="3" fill="var(--sun)" opacity="${(.08+sun*.92).toFixed(2)}"/>`;
+  s+=`<rect x="${x(i)+1}" y="34" width="${cw-2}" height="24" rx="3" fill="var(--mute)" opacity="${(.06+cl*.8).toFixed(2)}"/>`;
+  const bh=p/pm*(H-24-64);s+=`<rect x="${x(i)+1}" y="${64+(H-24-64)-bh}" width="${cw-2}" height="${bh}" fill="var(--sea)"/>`;
+  if(p>=.1&&W>=520)s+=`<text x="${x(i)+cw/2}" y="${64+(H-24-64)-bh-4}" text-anchor="middle">${f1(p)}</text>`;
+ }
+ s+=`<line x1="${l}" x2="${W-r}" y1="${H-24}" y2="${H-24}" stroke="var(--line)"/>`;
+ return s+axisX(x,H-6,W);
+});
+
+function shiftText(h){
+ const segs=[];h.wind_direction_10m.forEach((d,i)=>{if(d==null)return;const c=cmp(d),v=h.wind_speed_10m[i];const L=segs[segs.length-1];if(L&&L.c===c){L.end=i;L.max=Math.max(L.max,v)}else segs.push({c,start:i,end:i,max:v})});
+ const big=segs.filter(s=>s.end-s.start>=1);if(!big.length)return '';
+ const merged=[];for(const s of big){const L=merged[merged.length-1];if(L&&L.c===s.c){L.end=s.end;L.max=Math.max(L.max,s.max)}else merged.push({...s})}
+ if(merged.length===1)return `Vinden holdt seg fra ${merged[0].c} hele døgnet, opptil ${f0(merged[0].max)} m/s.`;
+ return 'Vinden dreide: '+merged.map(s=>`fra ${s.c} kl. ${pad(s.start)}–${pad(s.end+1)} (opptil ${f0(s.max)} m/s)`).join(' → ')+'.';
+}
+
+function render(){
+ const w=data.w,m=data.m,t=data.t,dl=w?.daily,h=w?.hourly;
+ const dt=parse(cur);
+ $('dayname').textContent=`${WD[dt.getDay()][0].toUpperCase()+WD[dt.getDay()].slice(1)} ${dt.getDate()}. ${MON[dt.getMonth()]} ${dt.getFullYear()}`+(cur>today()?' · varsel':cur===today()?' · i dag':'');
+ const k=[];
+ if(dl){
+  const maxI=h.wind_gusts_10m.indexOf(Math.max(...h.wind_gusts_10m.filter(v=>v!=null)));
+  k.push(['Været',WC[dl.weather_code[0]]??'–','']);
+  k.push(['Temperatur',`${f1(dl.temperature_2m_min[0])}° / ${f1(dl.temperature_2m_max[0])}°`,'min / maks']);
+  k.push(['Sterkeste vind',`${f1(dl.wind_speed_10m_max[0])} m/s`,`${bf(dl.wind_speed_10m_max[0])}, mest fra ${cmp(dl.wind_direction_10m_dominant[0])}`]);
+  k.push(['Kraftigste kast',`${f1(dl.wind_gusts_10m_max[0])} m/s`,maxI>=0?`kl. ${pad(maxI)}`:'']);
+  k.push(['Nedbør',`${f1(dl.precipitation_sum[0])} mm`,'hele døgnet']);
+  k.push(['Soltimer',`${hrs(dl.sunshine_duration[0])} t`,`av ${hrs(dl.daylight_duration[0])} t dagslys`]);
+  k.push(['Soloppgang',hm(dl.sunrise[0]),`nedgang ${hm(dl.sunset[0])}`]);
+ }
+ const sst=m?.hourly?.sea_surface_temperature?.filter(v=>v!=null)||[];
+ if(sst.length)k.push(['Sjøtemperatur',`${f1(sst.reduce((a,b)=>a+b,0)/sst.length)}°`,'døgnsnitt, modell']);
+ const wh=m?.hourly?.wave_height?.filter(v=>v!=null)||[];
+ if(wh.length)k.push(['Høyeste bølger',`${f1(Math.max(...wh))} m`,`snitt ${f1(wh.reduce((a,b)=>a+b,0)/wh.length)} m`]);
+ const hiT=t?.tab?.filter(p=>p.f==='high'&&p.t.slice(0,10)===cur)||[];
+ if(hiT.length)k.push(['Høyvann',hiT.map(p=>hm(p.t)).join(' · '),'beregnet']);
+ $('kpis').innerHTML=k.length?k.map(([a,b,c])=>`<div class="k"><span>${esc(a)}</span><b class="num">${esc(b)}</b><small>${esc(c)}</small></div>`).join(''):`<div class="msg">Fant ikke værdata for denne datoen.</div>`;
+ const sh=h?shiftText(h):'';$('shift').hidden=!sh;$('shift').textContent=sh;
+ $('tidetab').innerHTML=(t?.tab||[]).filter(p=>p.t.slice(0,10)===cur).map(p=>`<div class="${p.f==='high'?'hi':''}">${p.f==='high'?'Høyvann':'Lavvann'} <b>${hm(p.t)}</b> ${f0(p.v)} cm</div>`).join('')||'<div>Ingen tidevannsdata</div>';
+ const obs=t?.all?.observation?.filter(p=>p.t.slice(0,10)===cur)||[],pre=t?.all?.prediction||[];
+ if(obs.length){const diff=obs.map(o=>{const q=pre.find(p=>p.t===o.t);return q?o.v-q.v:null}).filter(v=>v!=null);if(diff.length){const a=diff.reduce((x,y)=>x+y,0)/diff.length;$('tidesub').textContent=`Sandestranden, korrigert fra Stavanger. Sjøkartnull. Været ga i snitt ${a>=0?'+':''}${f0(a)} cm i forhold til beregnet tidevann.`}}
+ else $('tidesub').textContent='Sandestranden, korrigert fra målestasjonen i Stavanger. Sjøkartnull.';
+ $('sunsub').textContent=dl?`Soloppgang ${hm(dl.sunrise[0])}, solnedgang ${hm(dl.sunset[0])}. ${hrs(dl.sunshine_duration[0])} soltimer og ${f1(dl.precipitation_sum[0])} mm nedbør.`:'';
+ if(h){
+  const sr=dl?minOf(dl.sunrise[0])/60:6,ss=dl?minOf(dl.sunset[0])/60:18,mh=m?.hourly;
+  $('hours').innerHTML=`<thead><tr><th>Kl.</th><th>Vær</th><th>Temp</th><th>Vind</th><th>Kast</th><th>Nedbør</th><th>Skyer</th><th>Bølger</th><th>Sjø</th><th>Trykk</th></tr></thead><tbody>`+
+  h.time.map((tm,i)=>`<tr class="${i+1<=sr||i>=ss?'night':''}"><td>${pad(i)}</td><td style="text-align:left">${esc(WC[h.weather_code[i]]??'–')}</td><td>${f1(h.temperature_2m[i])}°</td><td>${arrow(h.wind_direction_10m[i],h.wind_speed_10m[i])} ${cmp(h.wind_direction_10m[i])} ${f1(h.wind_speed_10m[i])}</td><td>${f1(h.wind_gusts_10m[i])}</td><td>${f1(h.precipitation[i])}</td><td>${f0(h.cloud_cover[i])} %</td><td>${mh?f1(mh.wave_height[i])+' m':'–'}</td><td>${mh?f1(mh.sea_surface_temperature[i])+'°':'–'}</td><td>${f0(h.pressure_msl[i])}</td></tr>`).join('')+'</tbody>';
+ } else $('hours').innerHTML='';
+ draws.forEach(d=>d());
+}
+function renderYears(ys){
+ $('years').innerHTML=ys.length?`<thead><tr><th>År</th><th>Vær</th><th>Temp</th><th>Vind</th><th>Kast</th><th>Nedbør</th><th>Sol</th></tr></thead><tbody>`+ys.map(d=>`<tr><td>${esc(d.time[0].slice(0,4))}</td><td style="text-align:left">${esc(WC[d.weather_code[0]]??'–')}</td><td>${f1(d.temperature_2m_min[0])}° / ${f1(d.temperature_2m_max[0])}°</td><td>${cmp(d.wind_direction_10m_dominant[0])} ${f1(d.wind_speed_10m_max[0])}</td><td>${f1(d.wind_gusts_10m_max[0])}</td><td>${f1(d.precipitation_sum[0])} mm</td><td>${hrs(d.sunshine_duration[0])} t</td></tr>`).join('')+'</tbody>':'<tbody><tr><td>Ingen data</td></tr></tbody>';
+}
+
+async function load(d){
+ cur=d;$('date').value=d;
+ if(location.hash!=='#'+d)history.replaceState(null,'','#'+d);
+ $('next').disabled=d>=add(today(),7);
+ $('main').classList.add('loading');
+ const key='sv1:'+d,old=daysAgo(d)>10;
+ let c=old?cacheGet(key):null;
+ if(!c){
+  const [w,m,t]=await Promise.all([weather(d).catch(()=>null),marine(d).catch(()=>null),tides(d).catch(()=>null)]);
+  c={w,m,t};if(old&&w)cacheSet(key,c);
+ }
+ if(cur!==d)return;
+ data=c;render();$('main').classList.remove('loading');
+ const ys=await years(d);if(cur===d)renderYears(ys);
+}
+$('prev').onclick=()=>load(add(cur,-1));
+$('next').onclick=()=>load(add(cur,1));
+$('today').onclick=()=>load(today());
+$('date').max=add(today(),7);$('date').min='1940-01-01';
+$('date').onchange=e=>{if(e.target.value)load(e.target.value)};
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(/^\d{4}-\d\d-\d\d$/.test(h)&&h!==cur)load(h)});
+const h0=location.hash.slice(1);
+load(/^\d{4}-\d\d-\d\d$/.test(h0)?h0:today());
+}
+</script>
+</body>
+</html>
