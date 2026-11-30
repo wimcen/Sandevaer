@@ -77,6 +77,11 @@ tr.night td{color:var(--mute)}
 .hi b{color:var(--acc)}
 .note{font-size:13px;color:var(--mute)}
 .msg{padding:14px;border-radius:10px;background:var(--sand)}
+.mhead{display:flex;align-items:center;gap:10px;margin-bottom:4px}.mhead h2{margin:0;flex:1;text-align:center}
+.mhead button{flex:none;width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 22px Barlow,sans-serif;cursor:pointer}
+.mhead button:disabled{opacity:.3}.mhead button:focus-visible{outline:3px solid var(--sea)}
+#cal{touch-action:pan-y;transition:transform .18s ease,opacity .18s ease}#cal.out-l{transform:translateX(-28px);opacity:0}#cal.out-r{transform:translateX(28px);opacity:0}
+@media(prefers-reduced-motion:reduce){#cal{transition:none}}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:8px}
 .cal .h{font-size:13px;color:var(--mute);text-align:center}
 .cal button{font:inherit;color:var(--ink);border:0;cursor:pointer;border-radius:9px;padding:6px 6px;min-height:68px;background:var(--card);display:flex;flex-direction:column;align-items:flex-start;gap:1px;font-size:12px;line-height:1.25;text-align:left}
@@ -89,7 +94,7 @@ tr.night td{color:var(--mute)}
 .o{background:color-mix(in srgb,var(--mute) 32%,var(--bg))!important}
 .r{background:color-mix(in srgb,var(--sea) 40%,var(--bg))!important}
 .legend i.cs{width:14px;height:14px;border-radius:4px;vertical-align:-2px}
-@media(max-width:600px){.cal{gap:3px}.cal button{min-height:58px;padding:4px;font-size:11px}.cal .t2{display:none}}
+@media(max-width:600px){.cal{gap:3px}.cal button{min-height:58px;padding:4px;font-size:11px}.cal .t2{font-size:10px}}
 footer{border-top:1px solid var(--line);color:var(--mute);font-size:14px}
 footer a{color:var(--sea)}
 svg text{font:12px Barlow,sans-serif;fill:var(--mute)}
@@ -157,11 +162,11 @@ svg .lab{fill:var(--ink);font-weight:600}
 </div></section>
 
 <section class="band" style="padding-top:0"><div class="wrap">
- <h2 id="monthtitle">Hele måneden</h2>
+ <div class="mhead"><button id="mprev" aria-label="Forrige måned">‹</button><h2 id="monthtitle">Hele måneden</h2><button id="mnext" aria-label="Neste måned">›</button></div>
  <p class="sub" id="monthsum"></p>
  <div class="cal" id="cal"></div>
  <div class="legend"><span><i class="cs s"></i>Sol</span><span><i class="cs p"></i>Sol og skyer</span><span><i class="cs c"></i>Mest skyet</span><span><i class="cs o"></i>Overskyet</span><span><i class="cs r"></i>Regn (3 mm+)</span></div>
- <p class="note">Trykk på en dag for å åpne den. Tallene er makstemperatur og nedbør.</p>
+ <p class="note">Sveip kalenderen til siden, eller bruk pilene, for å bytte måned. Trykk på en dag for å åpne den. Tallene er makstemperatur og nedbør.</p>
 </div></section>
 
 <section class="band" style="background:var(--card)"><div class="wrap">
@@ -407,7 +412,7 @@ function renderYears(ys){
  $('years').innerHTML=ys.length?`<thead><tr><th>År</th><th>Vær</th><th>Temp</th><th>Vind</th><th>Kast</th><th>Nedbør</th><th>Sol</th></tr></thead><tbody>`+ys.map(d=>`<tr><td>${esc(d.time[0].slice(0,4))}${d.obs?' <small title="Målt på Sola">målt</small>':''}</td><td style="text-align:left">${esc(dayLabel(d.cloud_cover_mean[0],d.precipitation_sum[0],d.weather_code[0]))}</td><td>${f1(d.temperature_2m_min[0])}° / ${f1(d.temperature_2m_max[0])}°</td><td>${cmp(d.wind_direction_10m_dominant[0])} ${f1(d.wind_speed_10m_max[0])}</td><td>${f1(d.wind_gusts_10m_max[0])}</td><td>${f1(d.precipitation_sum[0])} mm</td><td>${hrs(d.sunshine_duration[0])} t</td></tr>`).join('')+'</tbody>':'<tbody><tr><td>Ingen data</td></tr></tbody>';
 }
 
-let curMonth=null,monthData=null,monthObs=null;
+let curMonth=null,monthData=null,monthObs=null,viewMonth=null;
 async function month(ym){
  const [y,m]=ym.split('-').map(Number);
  const first=`${ym}-01`,last=iso(new Date(y,m,0)),cap=add(today(),7),end=last<cap?last:cap;
@@ -425,7 +430,8 @@ async function month(ym){
  return {first,last,by};
 }
 function renderMonth(){
- const M=monthData,dt=parse(cur);
+ const M=monthData,dt=parse(viewMonth+'-01');
+ $('mprev').disabled=viewMonth<='1940-01';$('mnext').disabled=viewMonth>=add(today(),7).slice(0,7);
  $('monthtitle').textContent=`Hele ${MON[dt.getMonth()]} ${dt.getFullYear()}`;
  if(!M){$('cal').innerHTML='';$('monthsum').textContent='Ingen data for denne måneden.';return}
  const off=(parse(M.first).getDay()+6)%7;
@@ -436,12 +442,33 @@ function renderMonth(){
   if(o){const D=obsDaily(o);x={...(x||{})};if(D.tmax!=null)x.temperature_2m_max=D.tmax;if(D.p!=null)x.precipitation_sum=D.p;if(D.c!=null)x.cloud_cover_mean=D.c;if(x.temperature_2m_max==null)x=null}
   if(!x){h+=`<button data-d="${d}" class="${d===cur?'cur':''}"><b>${num}</b></button>`;continue}
   const cl=dayCls(x.cloud_cover_mean,x.precipitation_sum);cnt[cl]++;n++;rain+=x.precipitation_sum||0;sun+=x.sunshine_duration||0;if((x.precipitation_sum||0)<0.5)dry++;
-  h+=`<button data-d="${d}" class="${cl} ${d===cur?'cur':''}" title="${esc(dayLabel(x.cloud_cover_mean,x.precipitation_sum,x.weather_code))}"><b>${num}</b><span>${f0(x.temperature_2m_max)}°</span><span class="t2">${(x.precipitation_sum||0)>=0.1?f1(x.precipitation_sum)+' mm':'tørt'}</span></button>`;
+  h+=`<button data-d="${d}" class="${cl} ${d===cur?'cur':''}" title="${esc(dayLabel(x.cloud_cover_mean,x.precipitation_sum,x.weather_code))}"><b>${num}</b><span>${f0(x.temperature_2m_max)}°</span><span class="t2">${(x.precipitation_sum||0)>=0.5?f0(x.precipitation_sum)+' mm':(x.precipitation_sum||0)>=0.1?'&lt;1 mm':'tørt'}</span></button>`;
  }
  $('cal').innerHTML=h;
  $('monthsum').textContent=n?`${dry} tørre dager av ${n}. ${cnt.s} soldager, ${cnt.p} med sol og skyer, ${cnt.c+cnt.o} skyete og ${cnt.r} med regn. Totalt ${f0(rain)} mm nedbør.`:'Ingen data for denne måneden.';
 }
-$('cal').addEventListener('click',e=>{const b=e.target.closest('button[data-d]');if(b)load(b.dataset.d)});
+const mCache={};
+function getMonth(ym){if(!mCache[ym]){const mk='svm1:'+ym,mOld=daysAgo(add(ym+'-01',31))>10;const c=mOld?cacheGet(mk):null;
+ mCache[ym]=c?Promise.resolve(c):month(ym).catch(()=>null).then(M=>{if(mOld&&M&&Object.keys(M.by).length)cacheSet(mk,M);if(!M)delete mCache[ym];return M})}return mCache[ym]}
+const shiftYm=(ym,n)=>{let [y,m]=ym.split('-').map(Number);m+=n;while(m>12){m-=12;y++}while(m<1){m+=12;y--}return y+'-'+pad(m)};
+async function showMonth(ym,dir){
+ if(ym<'1940-01'||ym>add(today(),7).slice(0,7))return;
+ viewMonth=ym;const c=$('cal');
+ if(dir){c.className='cal '+(dir>0?'out-l':'out-r')}
+ const [M,OB]=await Promise.all([getMonth(ym),obsMonth(ym)]);
+ if(viewMonth!==ym)return;
+ monthData=M;monthObs=OB;renderMonth();
+ if(dir){c.style.transition='none';c.className='cal '+(dir>0?'out-r':'out-l');c.offsetWidth;c.style.transition='';c.className='cal'}
+ getMonth(shiftYm(ym,-1));if(ym<add(today(),7).slice(0,7))getMonth(shiftYm(ym,1));
+}
+$('mprev').onclick=()=>showMonth(shiftYm(viewMonth,-1),-1);
+$('mnext').onclick=()=>showMonth(shiftYm(viewMonth,1),1);
+{let sx=0,sy=0,on=false;const c=$('cal');
+ c.addEventListener('touchstart',e=>{const t=e.touches[0];sx=t.clientX;sy=t.clientY;on=true},{passive:true});
+ c.addEventListener('touchend',e=>{if(!on)return;on=false;const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;
+  if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5){swiped=Date.now();showMonth(shiftYm(viewMonth,dx<0?1:-1),dx<0?1:-1)}},{passive:true});}
+let swiped=0;
+$('cal').addEventListener('click',e=>{if(Date.now()-swiped<400)return;const b=e.target.closest('button[data-d]');if(b)load(b.dataset.d)});
 
 async function load(d){
  cur=d;$('date').value=d;
@@ -458,9 +485,7 @@ async function load(d){
  if(cur!==d)return;
  data=c;data.got=applyObs(c.w,OB?.[d]);data.hObs=!!OB?.[d]?.t;render();$('main').classList.remove('loading');
  const ym=d.slice(0,7);
- monthObs=OB;
- if(ym!==curMonth){curMonth=ym;const mk='svm1:'+ym,mOld=daysAgo(add(ym+'-01',31))>10;let M=mOld?cacheGet(mk):null;if(!M){M=await month(ym).catch(()=>null);if(mOld&&M&&Object.keys(M.by).length)cacheSet(mk,M)}if(curMonth===ym){monthData=M;renderMonth()}}
- else renderMonth();
+ if(ym!==viewMonth)showMonth(ym);else renderMonth();
  const ys=await years(d);if(cur===d)renderYears(ys);
 }
 $('prev').onclick=()=>load(add(cur,-1));
