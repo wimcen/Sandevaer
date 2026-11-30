@@ -37,9 +37,12 @@ header.photo{min-height:clamp(300px,36vw,460px);display:flex;flex-direction:colu
 header.photo>.wrap{width:100%;flex:1;display:flex;flex-direction:column}
 header.photo .day{margin-top:auto;padding-top:24px}
 @media(max-width:700px){header.photo{min-height:340px;background-image:linear-gradient(180deg,#071c24a6 0%,#071c2422 40%,#071c2422 58%,#071c24d9 100%),var(--hdr-m)}}
-header .nav button,header .nav input{background:#0b2a34b3;backdrop-filter:blur(4px)}
+.datebar{position:sticky;top:env(safe-area-inset-top);z-index:20;background:#0b1f27f2;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:10px max(5vw,16px);border-bottom:1px solid #ffffff1a;box-shadow:0 4px 12px #0003}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top);background:#0b1f27;z-index:21;opacity:0;transition:opacity .2s;pointer-events:none}
+body.stuck::before{opacity:1}
+.datebar .nav button,.datebar .nav input{background:#ffffff14}
 header h1{font-size:clamp(30px,6vw,46px);line-height:1.05;margin:0;font-weight:700}
-header p{margin:2px 0 14px;opacity:.85}
+header p{margin:2px 0 0;opacity:.85}
 .nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .nav button,.nav input{font:600 16px Barlow,sans-serif;height:44px;border-radius:10px;border:1px solid #ffffff55;background:#ffffff18;color:#fff;padding:0 14px}
 .nav input{color-scheme:dark;min-width:150px;flex:1;max-width:220px}
@@ -120,17 +123,19 @@ svg .lab{fill:var(--ink);font-weight:600}
  <div class="wrap">
   <h1 style="display:flex;align-items:center;gap:14px"><img src="logo.svg" alt="" width="52" height="52" style="flex:none;border-radius:12px;box-shadow:0 2px 8px #0005">Været på Sande</h1>
   <p>Randaberg · Sandestranden · historikk og varsel</p>
-  <div class="nav">
-   <button id="prev" aria-label="Forrige dag">‹<span class="lg"> Forrige</span></button>
-   <input id="date" type="date" aria-label="Velg dato">
-   <button id="next" aria-label="Neste dag"><span class="lg">Neste </span>›</button>
-   <button id="today">I dag</button>
-   <button id="reload" aria-label="Oppdater" title="Oppdater"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg></button>
-  </div>
   <div class="day" id="dayname"></div>
   <div class="src" id="src"></div>
  </div>
 </header>
+<div class="datebar"><div class="wrap">
+ <div class="nav">
+  <button id="prev" aria-label="Forrige dag">‹<span class="lg"> Forrige</span></button>
+  <input id="date" type="date" aria-label="Velg dato">
+  <button id="next" aria-label="Neste dag"><span class="lg">Neste </span>›</button>
+  <button id="today">I dag</button>
+  <button id="reload" aria-label="Oppdater" title="Oppdater"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg></button>
+ </div>
+</div></div>
 
 <main id="main">
 <section class="band"><div class="wrap">
@@ -542,5 +547,6 @@ const h0=location.hash.slice(1);
 load(/^\d{4}-\d\d-\d\d$/.test(h0)?h0:today());
 }
 </script>
+<script>{const h=document.querySelector('header'),b=document.querySelector('.datebar'),f=()=>document.body.classList.toggle('stuck',b.getBoundingClientRect().top>h.getBoundingClientRect().bottom+1);addEventListener('scroll',f,{passive:true});addEventListener('resize',f);f()}</script>
 </body>
 </html>
