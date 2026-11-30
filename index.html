@@ -134,22 +134,6 @@ svg .lab{fill:var(--ink);font-weight:600}
  <div class="legend"><span><i></i>Middelvind m/s</span><span><i class="d"></i>Vindkast m/s</span></div>
 </div></section>
 
-<section class="band" style="background:var(--sand)"><div class="wrap grid2">
- <div>
-  <h2>Flo og fjære</h2>
-  <p class="sub" id="tidesub">Sandestranden, korrigert fra målestasjonen i Stavanger. Sjøkartnull.</p>
-  <div class="tide" id="tidetab"></div>
-  <div class="fig s" id="tide"><svg></svg></div>
-  <div class="legend"><span><i></i>Målt vannstand</span><span><i style="opacity:.5"></i>Varslet vannstand</span><span><i class="p"></i>Beregnet tidevann</span></div>
- </div>
- <div>
-  <h2>Bølger og sjø</h2>
-  <p class="sub">Havmodell for nærmeste punkt til sjøs utenfor Sande.</p>
-  <div class="fig s" id="waves"><svg></svg></div>
-  <div class="legend"><span><i></i>Bølgehøyde m</span><span><i class="d"></i>Dønning m</span></div>
- </div>
-</div></section>
-
 <section class="band"><div class="wrap">
  <h2>Sol, skyer og nedbør</h2>
  <p class="sub" id="sunsub"></p>
@@ -167,6 +151,22 @@ svg .lab{fill:var(--ink);font-weight:600}
  <div class="cal" id="cal"></div>
  <div class="legend"><span><i class="cs s"></i>Sol</span><span><i class="cs p"></i>Sol og skyer</span><span><i class="cs c"></i>Mest skyet</span><span><i class="cs o"></i>Overskyet</span><span><i class="cs r"></i>Regn (3 mm+)</span></div>
  <p class="note">Sveip kalenderen til siden, eller bruk pilene, for å bytte måned. Trykk på en dag for å åpne den. Tallene er makstemperatur og nedbør.</p>
+</div></section>
+
+<section class="band" style="background:var(--sand)"><div class="wrap" style="display:flex;flex-direction:column;gap:clamp(28px,4vw,48px)">
+ <div>
+  <h2>Bølger og sjø</h2>
+  <p class="sub">Havmodell for nærmeste punkt til sjøs utenfor Sande.</p>
+  <div class="fig s" id="waves"><svg></svg></div>
+  <div class="legend"><span><i></i>Bølgehøyde m</span><span><i class="d"></i>Dønning m</span></div>
+ </div>
+ <div>
+  <h2>Flo og fjære</h2>
+  <p class="sub" id="tidesub">Sandestranden, korrigert fra målestasjonen i Stavanger. Sjøkartnull.</p>
+  <div class="tide" id="tidetab"></div>
+  <div class="fig s" id="tide"><svg></svg></div>
+  <div class="legend"><span><i></i>Målt vannstand</span><span><i style="opacity:.5"></i>Varslet vannstand</span><span><i class="p"></i>Beregnet tidevann</span></div>
+ </div>
 </div></section>
 
 <section class="band" style="background:var(--card)"><div class="wrap">
