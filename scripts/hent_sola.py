@@ -22,6 +22,17 @@ ELEMENTS = {
     "air_pressure_at_sea_level": "pr",
     "relative_humidity": "rh",
 }
+DAILY = {
+    "max(air_temperature P1D)": "tx",
+    "min(air_temperature P1D)": "tn",
+    "mean(air_temperature P1D)": "tm",
+    "max(wind_speed P1D)": "ws",
+    "mean(wind_speed P1D)": "wm",
+    "max(wind_speed_of_gust P1D)": "wg",
+    "sum(precipitation_amount P1D)": "p",
+    "mean(cloud_area_fraction P1D)": "c",
+    "sum(duration_of_sunshine P1D)": "sol",
+}
 OUT = os.path.join(os.path.dirname(__file__), "..", "data", "sola")
 
 
@@ -33,15 +44,17 @@ def months(a, b):
         y, m = (y + 1, 1) if m == 12 else (y, m + 1)
 
 
-def fetch(client_id, start, end):
-    q = urllib.parse.urlencode({
+def fetch(client_id, start, end, elements=None, hourly=True):
+    params = {
         "sources": STATION,
         "referencetime": f"{start:%Y-%m-%dT%H:%M:%SZ}/{end:%Y-%m-%dT%H:%M:%SZ}",
-        "elements": ",".join(ELEMENTS),
-        "timeresolutions": "PT1H",
-        "levels": "default",
+        "elements": ",".join(elements or ELEMENTS),
         "timeoffsets": "default",
-    })
+    }
+    if hourly:
+        params["timeresolutions"] = "PT1H"
+        params["levels"] = "default"
+    q = urllib.parse.urlencode(params)
     req = urllib.request.Request("https://frost.met.no/observations/v0.jsonld?" + q)
     req.add_header("Authorization", "Basic " + base64.b64encode(f"{client_id}:".encode()).decode())
     for attempt in range(4):
@@ -75,7 +88,7 @@ def convert(el, v):
 def build_month(client_id, y, m):
     first = datetime(y, m, 1, tzinfo=TZ)
     nxt = datetime(y + (m == 12), 1 if m == 12 else m + 1, 1, tzinfo=TZ)
-    rows = fetch(client_id, first.astimezone(timezone.utc), nxt.astimezone(timezone.utc))
+    rows = fetch(client_id, first.astimezone(timezone.utc), nxt.astimezone(timezone.utc)) if y >= 2005 else []
     days = {}
     for row in rows:
         t = datetime.fromisoformat(row["referenceTime"].replace("Z", "+00:00")).astimezone(TZ)
@@ -87,6 +100,24 @@ def build_month(client_id, y, m):
             k = ELEMENTS.get(o.get("elementId"))
             if k:
                 day[k][t.hour] = convert(k, o.get("value"))
+    # døgnverdier (finnes fra 1953)
+    d0 = datetime(y, m, 1, tzinfo=timezone.utc)
+    d1 = datetime(y + (m == 12), 1 if m == 12 else m + 1, 1, tzinfo=timezone.utc)
+    for row in fetch(client_id, d0, d1, DAILY, hourly=False):
+        key = row["referenceTime"][:10]
+        if not key.startswith(f"{y:04d}-{m:02d}"):
+            continue
+        dg = days.setdefault(key, {}).setdefault("dg", {})
+        for o in row.get("observations", []):
+            k = DAILY.get(o.get("elementId"))
+            v = o.get("value")
+            if not k or v is None or k in dg:
+                continue
+            if k == "c":
+                v = None if v < 0 else min(100, round(v / 8 * 100))
+            elif k == "p" and v < 0:
+                v = 0.0
+            dg[k] = None if v is None else round(v, 1)
     return dict(sorted(days.items()))
 
 

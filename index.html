@@ -162,7 +162,7 @@ svg .lab{fill:var(--ink);font-weight:600}
 </main>
 
 <footer class="band"><div class="wrap">
- <p>Målinger: Meteorologisk institutt, målestasjonen Stavanger–Sola (SN44560), via <a href="https://frost.met.no/">Frost</a> (CC BY 4.0). Temperatur og vind fra 2005, nedbør time for time fra 2015, skydekke fra 2007. Oppdateres hver natt.</p>
+ <p>Målinger: Meteorologisk institutt, målestasjonen Stavanger–Sola (SN44560), via <a href="https://frost.met.no/">Frost</a> (CC BY 4.0). Døgnverdier (temperatur, nedbør, skydekke, vind) fra 1953, vindkast fra 1982, soltimer 1953–1981. Time for time: temperatur og vind fra 2005, skydekke fra 2007, nedbør fra 2015. Oppdateres hver natt.</p>
  <p>Vær: <a href="https://open-meteo.com/">Open-Meteo</a> (værmodeller og ERA5-arkiv, CC BY 4.0). Bølger og sjøtemperatur: Open-Meteo Marine (modell, ikke målt på stranden). Tidevann og vannstand: <a href="https://vannstand.kartverket.no/">Kartverket</a> (CC BY 4.0).</p>
  <p>Værhistorikk fra 1940, bølger fra oktober 2021, sjøtemperatur fra 2022. De siste dagene kan bli justert når arkivet oppdateres.</p>
 </div></footer>
@@ -246,17 +246,24 @@ const OMAP={t:'temperature_2m',ws:'wind_speed_10m',wd:'wind_direction_10m',wg:'w
 const nn=a=>a.filter(v=>v!=null);
 const mean=a=>{a=nn(a);return a.length?a.reduce((x,y)=>x+y,0)/a.length:null};
 function domDir(ds,ss){let x=0,y=0;ds.forEach((d,i)=>{if(d==null)return;const s=ss[i]??1,r=d*Math.PI/180;x+=Math.sin(r)*s;y+=Math.cos(r)*s});return x||y?(Math.atan2(x,y)*180/Math.PI+360)%360:null}
-function obsDaily(o){const p=nn(o.p);return {tmax:nn(o.t).length?Math.max(...nn(o.t)):null,tmin:nn(o.t).length?Math.min(...nn(o.t)):null,ws:nn(o.ws).length?Math.max(...nn(o.ws)):null,wg:nn(o.wg).length?Math.max(...nn(o.wg)):null,p:p.length>=18?p.reduce((a,b)=>a+b,0):null,c:nn(o.c).length>=12?mean(o.c):null,wd:domDir(o.wd,o.ws)}}
+function obsDaily(o){
+ const g=o.dg||{},A=k=>nn(o[k]||[]),t=A('t'),ws=A('ws'),wg=A('wg'),p=A('p'),c=A('c');
+ return {tmax:t.length>=18?Math.max(...t):g.tx??null,tmin:t.length>=18?Math.min(...t):g.tn??null,
+  ws:ws.length>=18?Math.max(...ws):g.ws??null,wg:wg.length>=18?Math.max(...wg):g.wg??null,
+  p:p.length>=18?p.reduce((a,b)=>a+b,0):g.p??null,c:c.length>=12?mean(c):g.c??null,
+  wd:o.wd?domDir(o.wd,o.ws||[]):null,sol:g.sol??null}
+}
 function applyObs(w,o){
  if(!w||!o)return [];
  const h=w.hourly,dl=w.daily,got=new Set();
  for(const [k,hk] of Object.entries(OMAP)){if(!o[k]||!h[hk])continue;o[k].forEach((v,i)=>{if(v!=null&&i<h[hk].length){h[hk][i]=v;got.add(k)}})}
  const D=obsDaily(o);
- if(D.tmax!=null){dl.temperature_2m_max[0]=D.tmax;dl.temperature_2m_min[0]=D.tmin}
- if(D.ws!=null)dl.wind_speed_10m_max[0]=D.ws;
- if(D.wg!=null)dl.wind_gusts_10m_max[0]=D.wg;
- if(D.p!=null)dl.precipitation_sum[0]=D.p;else got.delete('p');
- if(D.c!=null)dl.cloud_cover_mean[0]=D.c;else got.delete('c');
+ if(D.tmax!=null){dl.temperature_2m_max[0]=D.tmax;dl.temperature_2m_min[0]=D.tmin;got.add('t')}
+ if(D.ws!=null){dl.wind_speed_10m_max[0]=D.ws;got.add('ws')}
+ if(D.wg!=null){dl.wind_gusts_10m_max[0]=D.wg;got.add('wg')}
+ if(D.sol!=null){dl.sunshine_duration[0]=D.sol*3600;got.add('sol')}
+ if(D.p!=null){dl.precipitation_sum[0]=D.p;got.add('p')}else got.delete('p');
+ if(D.c!=null){dl.cloud_cover_mean[0]=D.c;got.add('c')}else got.delete('c');
  if(D.wd!=null)dl.wind_direction_10m_dominant[0]=D.wd;
  return [...got];
 }
@@ -352,8 +359,8 @@ function render(){
  const w=data.w,m=data.m,t=data.t,dl=w?.daily,h=w?.hourly;
  const dt=parse(cur);
  $('dayname').textContent=`${WD[dt.getDay()][0].toUpperCase()+WD[dt.getDay()].slice(1)} ${dt.getDate()}. ${MON[dt.getMonth()]} ${dt.getFullYear()}`+(cur>today()?' · varsel':cur===today()?' · i dag':'');
- const NM={t:'temperatur',ws:'vind',wg:'vindkast',p:'nedbør',c:'skydekke'};const g=(data.got||[]).filter(x=>NM[x]).map(x=>NM[x]);
- $('src').innerHTML=g.length?`<b>Målt på Sola:</b> ${esc(g.join(', '))}. Sol, bølger og sjø er beregnet.`:'Beregnet fra værmodell (ingen målinger fra Sola for denne dagen).';
+ const NM={t:'temperatur',ws:'vind',wg:'vindkast',p:'nedbør',c:'skydekke',sol:'soltimer'};const g=(data.got||[]).filter(x=>NM[x]).map(x=>NM[x]);
+ $('src').innerHTML=g.length?`<b>Målt på Sola:</b> ${esc(g.join(', '))}. ${(data.got||[]).includes('sol')?'':'Sol, '}bølger og sjø er beregnet.${data.hObs?'':' Kun døgnverdier denne dagen, så grafene time for time er beregnet.'}`:'Beregnet fra værmodell (ingen målinger fra Sola for denne dagen).';
  const k=[];
  if(dl){
   const maxI=h.wind_gusts_10m.indexOf(Math.max(...h.wind_gusts_10m.filter(v=>v!=null)));
@@ -362,7 +369,7 @@ function render(){
   k.push(['Sterkeste vind',`${f1(dl.wind_speed_10m_max[0])} m/s`,`${bf(dl.wind_speed_10m_max[0])}, mest fra ${cmp(dl.wind_direction_10m_dominant[0])}`]);
   k.push(['Kraftigste kast',`${f1(dl.wind_gusts_10m_max[0])} m/s`,maxI>=0?`kl. ${pad(maxI)}`:'']);
   k.push(['Nedbør',`${f1(dl.precipitation_sum[0])} mm`,'hele døgnet']);
-  k.push(['Soltimer',`${hrs(dl.sunshine_duration[0])} t`,`av ${hrs(dl.daylight_duration[0])} t dagslys (beregnet)`]);
+  k.push(['Soltimer',`${hrs(dl.sunshine_duration[0])} t`,`av ${hrs(dl.daylight_duration[0])} t dagslys (${(data.got||[]).includes('sol')?'målt':'beregnet'})`]);
   k.push(['Soloppgang',hm(dl.sunrise[0]),`nedgang ${hm(dl.sunset[0])}`]);
  }
  const sst=m?.hourly?.sea_surface_temperature?.filter(v=>v!=null)||[];
@@ -430,7 +437,7 @@ async function load(d){
  if(location.hash!=='#'+d)history.replaceState(null,'','#'+d);
  $('next').disabled=d>=add(today(),7);
  $('main').classList.add('loading');
- const key='sv4:'+d,old=daysAgo(d)>10;
+ const key='sv5:'+d,old=daysAgo(d)>10;
  let c=old?cacheGet(key):null;
  if(!c){
   const [w,m,t]=await Promise.all([weather(d).catch(()=>null),marine(d).catch(()=>null),tides(d).catch(()=>null)]);
@@ -438,7 +445,7 @@ async function load(d){
  }
  const OB=await obsMonth(d.slice(0,7));
  if(cur!==d)return;
- data=c;data.got=applyObs(c.w,OB?.[d]);render();$('main').classList.remove('loading');
+ data=c;data.got=applyObs(c.w,OB?.[d]);data.hObs=!!OB?.[d]?.t;render();$('main').classList.remove('loading');
  const ym=d.slice(0,7);
  monthObs=OB;
  if(ym!==curMonth){curMonth=ym;const mk='svm1:'+ym,mOld=daysAgo(add(ym+'-01',31))>10;let M=mOld?cacheGet(mk):null;if(!M){M=await month(ym).catch(()=>null);if(mOld&&M&&Object.keys(M.by).length)cacheSet(mk,M)}if(curMonth===ym){monthData=M;renderMonth()}}
