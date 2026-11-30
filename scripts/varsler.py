@@ -61,7 +61,8 @@ def sky(cl):
 def send(topic, title, msg, tags, prio=3, dato=None):
     msg = msg.replace("..", ".").replace("-", "−") if msg else msg
     body = {"topic": topic, "title": title, "message": msg, "tags": tags, "priority": prio,
-            "click": APP + (f"#{dato}" if dato else "")}
+            "click": APP + (f"#{dato}" if dato else ""),
+            "attach": APP + "icon-192.png", "filename": "sandevaer.png"}
     req = urllib.request.Request("https://ntfy.sh/", data=json.dumps(body).encode(),
                                  headers={"Content-Type": "application/json"})
     urllib.request.urlopen(req, timeout=30).read()
