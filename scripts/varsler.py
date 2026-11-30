@@ -23,7 +23,8 @@ WD = ["mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag", "søndag"]
 
 # ---- grenser (kan justeres) ----
 FINT_DAGER, FINT_NEDBOR, FINT_SKY, FINT_VIND = 3, 1.0, 40, 8
-REGN_DOGN, REGN_6T = 20, 10
+REGN_DOGN, REGN_6T = 25, 12
+SEN_KVELD = 18                    # etter dette varsles ikke lenger om «i dag»
 VIND_MIDDEL, VIND_KAST = 15, 20
 STORM_MIDDEL, STORM_KAST = 20, 28
 KALDT = -5
@@ -124,13 +125,15 @@ def tidevann(fra, til):
     return out_tab, rows
 
 
-def regler(w, m, flo, idag):
+def regler(w, m, flo, idag, time=12):
     """Gir liste over (nøkkel, tittel, melding, tags, prioritet, dato)."""
     d = w["daily"]
     dager = d["time"]
     ut = []
     # --- per dag, de neste 3 døgnene ---
     for i, dato in enumerate(dager[:3]):
+        if dato == idag.isoformat() and time >= SEN_KVELD:
+            continue
         navn = fmt_dag(dato, idag)
         tmin, tmax = d["temperature_2m_min"][i], d["temperature_2m_max"][i]
         p, sno = d["precipitation_sum"][i] or 0, d["snowfall_sum"][i] or 0
@@ -167,6 +170,8 @@ def regler(w, m, flo, idag):
                            ["beach_umbrella"], 3, dato))
     # --- høy vannstand ---
     for t, fc, pre in flo:
+        if t[:10] == idag.isoformat() and int(t[11:13]) < time:
+            continue
         if fc - pre >= FLO_OVER and fc >= FLO_MIN:
             dato = t[:10]
             ut.append((f"flo-{dato}", f"Høy vannstand {fmt_dag(dato, idag)}",
@@ -234,7 +239,7 @@ def main():
         if not test:
             st["morgen"] = idag.isoformat()
 
-    for key, tittel, tekst, tags, prio, dato in regler(w, m, flo, idag):
+    for key, tittel, tekst, tags, prio, dato in regler(w, m, flo, idag, na.hour):
         if key in st["sendt"] or (key.startswith("vind-") and f"storm-{key[5:]}" in st["sendt"]):
             continue
         send(topic, tittel, tekst, tags, prio, dato)
