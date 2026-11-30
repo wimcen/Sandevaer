@@ -461,13 +461,13 @@ function renderRecords(){
   if(!rows?.length)return '';
   const t=rows[0];
   return `<div class="rec"><h3>${title}</h3><p class="note" style="margin:0">Målt fra ${esc(from)}</p>
-  <button class="top" data-d="${esc(t.d)}"><b>${f1(t[k])} m/s</b>${esc(fmtD(t.d))} · ${esc(bf(t[k]))}${t.wd!=null&&k==='wg'?', fra '+cmp(t.wd):''}${t[other]!=null?` · ${otherLbl} ${f1(t[other])} m/s`:''}</button>
+  <button class="top" data-d="${esc(t.d)}"><b>${f1(t[k])} m/s</b>${esc(fmtD(t.d))}${k==='ws'?' · '+esc(bf(t[k])):''}${t.wd!=null&&k==='wg'?' · fra '+cmp(t.wd):''}${t[other]!=null?` · ${otherLbl} ${f1(t[other])} m/s`:''}</button>
   <ol>${rows.slice(1).map((r,i)=>`<li><button data-d="${esc(r.d)}"><span>${i+2}.</span><span>${esc(fmtD(r.d))}</span><b>${f1(r[k])} m/s</b></button></li>`).join('')}</ol></div>`};
  $('recs').innerHTML=box('Vindkast',R.fra_kast,R.kast,'wg','ws','middelvind')+box('Middelvind',R.fra_vind,R.vind,'ws','wg','kast')+yr;
 }
 $('recs').addEventListener('click',e=>{const b=e.target.closest('button[data-d]');if(b){load(b.dataset.d);scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}});
 function renderMonth(){
- if(recData)renderRecords();
+ if(recData)try{renderRecords()}catch(e){console.error(e)}
  const M=monthData,dt=parse(viewMonth+'-01');
  $('mprev').disabled=viewMonth<='1940-01';$('mnext').disabled=viewMonth>=add(today(),7).slice(0,7);
  $('monthtitle').textContent=`Hele ${MON[dt.getMonth()]} ${dt.getFullYear()}`;
