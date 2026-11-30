@@ -52,7 +52,7 @@ header p{margin:2px 0 14px;opacity:.85}
 .k{background:var(--card);border-radius:12px;padding:12px 14px}
 .k b{display:block;font:600 28px/1.1 "Barlow Semi Condensed";white-space:nowrap}
 .k span{color:var(--mute);font-size:14px}
-.k.wrap b{white-space:normal;overflow-wrap:anywhere;font-size:clamp(20px,5.5vw,28px)}
+.k.kl b{white-space:normal;overflow-wrap:anywhere;font-size:clamp(20px,5.5vw,28px)}
 .k b{overflow:hidden;text-overflow:ellipsis}
 .k small{display:block;color:var(--mute);font-size:13px}
 .fig{position:relative;min-height:300px;margin-top:8px}.fig.s{min-height:210px}.fig.t{min-height:150px}
@@ -373,7 +373,7 @@ function render(){
  const k=[];
  if(dl){
   const maxI=h.wind_gusts_10m.indexOf(Math.max(...h.wind_gusts_10m.filter(v=>v!=null)));
-  k.push(['Været',dayLabel(dl.cloud_cover_mean[0],dl.precipitation_sum[0],dl.weather_code[0]),`skydekke ${f0(dl.cloud_cover_mean[0])} % i snitt`,'wrap']);
+  k.push(['Været',dayLabel(dl.cloud_cover_mean[0],dl.precipitation_sum[0],dl.weather_code[0]),`skydekke ${f0(dl.cloud_cover_mean[0])} % i snitt`,'kl']);
   k.push(['Temperatur',`${f1(dl.temperature_2m_min[0])}° / ${f1(dl.temperature_2m_max[0])}°`,'min / maks']);
   k.push(['Sterkeste vind',`${f1(dl.wind_speed_10m_max[0])} m/s`,`${bf(dl.wind_speed_10m_max[0])}, mest fra ${cmp(dl.wind_direction_10m_dominant[0])}`]);
   k.push(['Kraftigste kast',`${f1(dl.wind_gusts_10m_max[0])} m/s`,maxI>=0?`kl. ${pad(maxI)}`:'']);
