@@ -201,7 +201,9 @@ svg .lab{fill:var(--ink);font-weight:600}
 <script>
 {
 {const d=new Date(),t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));t.setUTCDate(t.getUTCDate()+4-(t.getUTCDay()||7));const wk=Math.ceil(((t-Date.UTC(t.getUTCFullYear(),0,1))/864e5+1)/7);
- const n=(t.getUTCFullYear()*53+wk)%7+1,h=document.querySelector('header');h.style.setProperty('--hdr',`url(img/header-${n}.jpg)`);h.style.setProperty('--hdr-m',`url(img/header-${n}-m.jpg)`);h.style.backgroundPosition=`center ${[40,42,32,38,58,55,48][n-1]}%`;h.classList.add('photo')}
+ let last=0;try{last=+sessionStorage.getItem('hdr')||+localStorage.getItem('hdr')||0}catch(e){}
+ let n;do{n=1+Math.floor(Math.random()*7)}while(n===last);try{localStorage.setItem('hdr',n)}catch(e){}
+ const h=document.querySelector('header');h.style.setProperty('--hdr',`url(img/header-${n}.jpg)`);h.style.setProperty('--hdr-m',`url(img/header-${n}-m.jpg)`);h.style.backgroundPosition=`center ${[40,42,32,38,58,55,48][n-1]}%`;h.classList.add('photo')}
 const LAT=59.013,LON=5.600,SLAT=59.02,SLON=5.575,TZ='Europe%2FOslo';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
