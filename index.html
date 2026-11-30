@@ -36,7 +36,8 @@ header h1{font-size:clamp(30px,6vw,46px);line-height:1.05;margin:0;font-weight:7
 header p{margin:2px 0 14px;opacity:.85}
 .nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .nav button,.nav input{font:600 16px Barlow,sans-serif;height:44px;border-radius:10px;border:1px solid #ffffff55;background:#ffffff18;color:#fff;padding:0 14px}
-.nav input{color-scheme:dark;min-width:150px}
+.nav input{color-scheme:dark;min-width:150px;flex:1;max-width:220px}
+@media(max-width:600px){.nav{flex-wrap:nowrap}.nav button{padding:0 12px}.nav .lg{display:none}}
 .nav button:focus-visible,.nav input:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 .day{font-family:"Barlow Semi Condensed";font-size:clamp(20px,4vw,26px);margin:14px 0 0;font-weight:600}
 .sub{color:var(--mute);margin:0 0 12px;font-size:15px}
@@ -81,9 +82,9 @@ svg .lab{fill:var(--ink);font-weight:600}
   <h1>Været på Sande</h1>
   <p>Randaberg · Sandestranden · historikk og varsel</p>
   <div class="nav">
-   <button id="prev" aria-label="Forrige dag">‹ Forrige</button>
+   <button id="prev" aria-label="Forrige dag">‹<span class="lg"> Forrige</span></button>
    <input id="date" type="date" aria-label="Velg dato">
-   <button id="next" aria-label="Neste dag">Neste ›</button>
+   <button id="next" aria-label="Neste dag"><span class="lg">Neste </span>›</button>
    <button id="today">I dag</button>
   </div>
   <div class="day" id="dayname"></div>
@@ -109,7 +110,7 @@ svg .lab{fill:var(--ink);font-weight:600}
   <p class="sub" id="tidesub">Sandestranden, korrigert fra målestasjonen i Stavanger. Sjøkartnull.</p>
   <div class="tide" id="tidetab"></div>
   <div class="fig s" id="tide"><svg></svg></div>
-  <div class="legend"><span><i></i>Målt vannstand</span><span><i class="p"></i>Beregnet tidevann</span></div>
+  <div class="legend"><span><i></i>Målt vannstand</span><span><i style="opacity:.5"></i>Varslet vannstand</span><span><i class="p"></i>Beregnet tidevann</span></div>
  </div>
  <div>
   <h2>Bølger og sjø</h2>
@@ -236,7 +237,7 @@ fig('tide',(W,H)=>{
  if(fc.length)s+=`<path d="${P(fc)}" fill="none" stroke="var(--sea)" stroke-width="2" opacity=".5"/>`;
  s+=`<path d="${P(obs)}" fill="none" stroke="var(--sea)" stroke-width="3"/>`;
  for(const p of td.tab){if(p.t.slice(0,10)!==cur)continue;const X=x(minOf(p.t)/60),Y=y(p.v),up=p.f==='high';
-  s+=`<circle cx="${X}" cy="${Y}" r="4" fill="${up?'var(--acc)':'var(--sea)'}"/><text x="${X}" y="${up?Y-9:Y+17}" text-anchor="middle" class="lab">${hm(p.t)}</text>`}
+  s+=`<circle cx="${X}" cy="${Y}" r="4" fill="${up?'var(--acc)':'var(--sea)'}"/><text x="${X}" y="${up?Math.max(14,Y-24):Y+17}" text-anchor="middle" class="lab">${hm(p.t)}</text>`}
  return s+axisX(x,H-6,W)+nowLine(x,t,H-b);
 });
 
