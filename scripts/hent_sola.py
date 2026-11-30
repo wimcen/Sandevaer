@@ -147,6 +147,61 @@ def main():
         print(f"{y:04d}-{m:02d}: {len(days)} dager")
         time.sleep(0.3)
     print(f"Ferdig. Måneder med feil: {feil}")
+    build_records()
+
+
+def top(rows, k, n=5):
+    """De n kraftigste, men bare én dag per storm (dager innen 2 døgn regnes som samme storm)."""
+    from datetime import date
+    res = []
+    for r in sorted([r for r in rows if r[k] is not None], key=lambda r: -r[k]):
+        d = date.fromisoformat(r["d"])
+        if any(abs((d - date.fromisoformat(x["d"])).days) <= 2 for x in res):
+            continue
+        res.append(r)
+        if len(res) == n:
+            break
+    return res
+
+
+def build_records():
+    """Lager data/sola/rekorder.json: de kraftigste vinddagene per kalendermåned, alle år."""
+    import glob
+    per = {m: [] for m in range(1, 13)}
+    for f in sorted(glob.glob(os.path.join(OUT, "[0-9][0-9][0-9][0-9]-[0-9][0-9].json"))):
+        with open(f, encoding="utf-8") as fh:
+            days = json.load(fh).get("d", {})
+        for key, day in days.items():
+            dg = day.get("dg") or {}
+            ws_l, wg_l, wd_l = day.get("ws") or [], day.get("wg") or [], day.get("wd") or []
+            # timeverdier: et kast teller bare hvis det passer med middelvinden samme time
+            ok = [(i, g) for i, g in enumerate(wg_l)
+                  if g is not None and i < len(ws_l) and ws_l[i] is not None and g <= 2.5 * ws_l[i] + 4]
+            ws_h = [v for v in ws_l if v is not None]
+            if len(ws_h) >= 18:
+                ws = max(ws_h)
+                if ok:
+                    i, wg = max(ok, key=lambda t: t[1])
+                    wd = wd_l[i] if i < len(wd_l) else None
+                else:
+                    wg, wd = None, None
+            else:  # før 2005: bare døgnverdier
+                ws, wg, wd = dg.get("ws"), dg.get("wg"), None
+                if wg is not None and ws is not None and wg > 2.5 * ws + 4:
+                    wg = None
+            if wg is None and ws is None:
+                continue
+            per[int(key[5:7])].append({"d": key, "wg": wg, "ws": ws, "wd": wd})
+    out = {}
+    for m, rows in per.items():
+        kast = top(rows, "wg")
+        vind = top(rows, "ws")
+        out[str(m)] = {"kast": kast, "vind": vind,
+                       "fra_kast": min((r["d"][:4] for r in rows if r["wg"] is not None), default=None),
+                       "fra_vind": min((r["d"][:4] for r in rows if r["ws"] is not None), default=None)}
+    with open(os.path.join(OUT, "rekorder.json"), "w", encoding="utf-8") as fh:
+        json.dump({"s": STATION, "m": out}, fh, separators=(",", ":"))
+    print("rekorder.json oppdatert")
 
 
 if __name__ == "__main__":

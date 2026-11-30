@@ -82,6 +82,17 @@ tr.night td{color:var(--mute)}
 .mhead button:disabled{opacity:.3}.mhead button:focus-visible{outline:3px solid var(--sea)}
 #cal{touch-action:pan-y;transition:transform .18s ease,opacity .18s ease}#cal.out-l{transform:translateX(-28px);opacity:0}#cal.out-r{transform:translateX(28px);opacity:0}
 @media(prefers-reduced-motion:reduce){#cal{transition:none}}
+.recs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px;margin-top:8px}
+.rec{background:var(--card);border-radius:14px;padding:16px 18px}
+.rec h3{margin:0 0 2px;font:600 18px "Barlow Semi Condensed",sans-serif}
+.rec .top{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;padding:10px 0 12px;border-bottom:1px solid var(--line);cursor:pointer}
+.rec .top b{display:block;font:700 clamp(30px,7vw,40px)/1.05 "Barlow Semi Condensed",sans-serif;color:var(--acc)}
+.rec ol{list-style:none;margin:0;padding:0}
+.rec li button{display:flex;width:100%;gap:10px;align-items:baseline;font:inherit;color:inherit;background:none;border:0;border-bottom:1px solid var(--line);padding:9px 0;min-height:44px;cursor:pointer;text-align:left}
+.rec li button span:first-child{color:var(--mute);width:1.4em;flex:none}
+.rec li button span:nth-child(2){flex:1}
+.rec li button b{font:600 17px "Barlow Semi Condensed",sans-serif;white-space:nowrap}
+.rec button:focus-visible{outline:3px solid var(--sea);outline-offset:2px}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:8px}
 .cal .h{font-size:13px;color:var(--mute);text-align:center}
 .cal button{font:inherit;color:var(--ink);border:0;cursor:pointer;border-radius:9px;padding:6px 6px;min-height:68px;background:var(--card);display:flex;flex-direction:column;align-items:flex-start;gap:1px;font-size:12px;line-height:1.25;text-align:left}
@@ -167,6 +178,12 @@ svg .lab{fill:var(--ink);font-weight:600}
   <div class="fig s" id="tide"><svg></svg></div>
   <div class="legend"><span><i></i>Målt vannstand</span><span><i style="opacity:.5"></i>Varslet vannstand</span><span><i class="p"></i>Beregnet tidevann</span></div>
  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+ <h2 id="rectitle">Kraftigste vind</h2>
+ <p class="sub" id="recsub">Målt på Sola. Én dag per storm. Trykk på en dato for å åpne dagen.</p>
+ <div class="recs" id="recs"></div>
 </div></section>
 
 <section class="band" style="background:var(--card)"><div class="wrap">
@@ -429,7 +446,28 @@ async function month(ym){
  if(miss)put(await getJSON(`https://historical-forecast-api.open-meteo.com/v1/forecast${q(first,end<arEnd?end:arEnd)}`).catch(()=>null));
  return {first,last,by};
 }
+let recData=null;
+fetch('data/sola/rekorder.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(j=>{recData=j?.m||null;if(viewMonth)renderRecords()}).catch(()=>{});
+const fmtD=d=>{const x=parse(d);return `${x.getDate()}. ${MON[x.getMonth()]} ${x.getFullYear()}`};
+function renderRecords(){
+ const mi=+viewMonth.slice(5,7),mn=MON[mi-1];
+ $('rectitle').textContent=`Kraftigste vind i ${mn}, alle år`;
+ const R=recData?.[mi];
+ if(!R){$('recs').innerHTML='<p class="note">Rekordene er ikke tilgjengelige akkurat nå.</p>';return}
+ let yr='';
+ if(monthObs){let best=null;for(const [d,o] of Object.entries(monthObs)){const D=obsDaily(o);if(D.wg!=null&&(!best||D.wg>best.wg))best={d,wg:D.wg}}
+  if(best)yr=`<p class="note" style="margin:4px 0 0;grid-column:1/-1">${esc(mn[0].toUpperCase()+mn.slice(1))} ${esc(viewMonth.slice(0,4))}: kraftigste kast ${viewMonth===today().slice(0,7)?'hittil ':''}${f1(best.wg)} m/s, ${esc(fmtD(best.d))}.</p>`}
+ const box=(title,from,rows,k,other,otherLbl)=>{
+  if(!rows?.length)return '';
+  const t=rows[0];
+  return `<div class="rec"><h3>${title}</h3><p class="note" style="margin:0">Målt fra ${esc(from)}</p>
+  <button class="top" data-d="${esc(t.d)}"><b>${f1(t[k])} m/s</b>${esc(fmtD(t.d))} · ${esc(bf(t[k]))}${t.wd!=null&&k==='wg'?', fra '+cmp(t.wd):''}${t[other]!=null?` · ${otherLbl} ${f1(t[other])} m/s`:''}</button>
+  <ol>${rows.slice(1).map((r,i)=>`<li><button data-d="${esc(r.d)}"><span>${i+2}.</span><span>${esc(fmtD(r.d))}</span><b>${f1(r[k])} m/s</b></button></li>`).join('')}</ol></div>`};
+ $('recs').innerHTML=box('Vindkast',R.fra_kast,R.kast,'wg','ws','middelvind')+box('Middelvind',R.fra_vind,R.vind,'ws','wg','kast')+yr;
+}
+$('recs').addEventListener('click',e=>{const b=e.target.closest('button[data-d]');if(b){load(b.dataset.d);scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}});
 function renderMonth(){
+ if(recData)renderRecords();
  const M=monthData,dt=parse(viewMonth+'-01');
  $('mprev').disabled=viewMonth<='1940-01';$('mnext').disabled=viewMonth>=add(today(),7).slice(0,7);
  $('monthtitle').textContent=`Hele ${MON[dt.getMonth()]} ${dt.getFullYear()}`;
