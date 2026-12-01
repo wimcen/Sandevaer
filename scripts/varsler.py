@@ -69,7 +69,7 @@ def sky(cl):
 def send(topic, title, msg, tags, prio=3, dato=None):
     msg = msg.replace("..", ".").replace("-", "−") if msg else msg
     body = {"topic": topic, "title": title, "message": msg, "tags": tags, "priority": prio,
-            "click": APP + (f"#{dato}" if dato else ""),
+            "actions": [{"action": "view", "label": "Åpne værappen", "url": APP + (f"#{dato}" if dato else "")}],
             "attach": APP + "icon-192.png", "filename": "sandevaer.png"}
     req = urllib.request.Request("https://ntfy.sh/", data=json.dumps(body).encode(),
                                  headers={"Content-Type": "application/json"})
@@ -99,7 +99,8 @@ def met_data():
     from math import atan2, cos, radians, sin, degrees
     j = get(f"https://api.met.no/weatherapi/locationforecast/2.0/complete?lat={LAT}&lon={LON}")
     per_dag = defaultdict(lambda: {"t": [], "p": 0.0, "sno": 0.0, "ws": [], "wg": [], "wx": 0.0, "wy": 0.0, "c": [], "n": 0})
-    h = {"time": [], "precipitation": [], "wind_speed_10m": [], "wind_gusts_10m": [], "wind_direction_10m": []}
+    h = {"time": [], "precipitation": [], "wind_speed_10m": [], "wind_gusts_10m": [], "wind_direction_10m": [],
+         "temperature_2m": [], "cloud_cover": []}
     for e in j["properties"]["timeseries"]:
         t = datetime.fromisoformat(e["time"].replace("Z", "+00:00")).astimezone(TZ)
         det = e["data"]["instant"]["details"]
@@ -122,6 +123,7 @@ def met_data():
             dag["c"].append(det["cloud_area_fraction"])
         h["time"].append(t.strftime("%Y-%m-%dT%H:00")); h["precipitation"].append(p)
         h["wind_speed_10m"].append(ws); h["wind_gusts_10m"].append(wg); h["wind_direction_10m"].append(wd)
+        h["temperature_2m"].append(temp); h["cloud_cover"].append(det.get("cloud_area_fraction"))
     dager = [d for d in sorted(per_dag) if per_dag[d]["n"] >= 3][:8]
     D = {k: [] for k in ["time", "temperature_2m_min", "temperature_2m_max", "precipitation_sum", "snowfall_sum",
                          "wind_speed_10m_max", "wind_gusts_10m_max", "wind_direction_10m_dominant",
@@ -152,7 +154,7 @@ def varsel_data():
     q = urllib.parse.urlencode({
         "latitude": LAT, "longitude": LON, "timezone": "Europe/Oslo", "wind_speed_unit": "ms",
         "forecast_days": 8,
-        "hourly": "precipitation,wind_speed_10m,wind_gusts_10m,wind_direction_10m",
+        "hourly": "precipitation,wind_speed_10m,wind_gusts_10m,wind_direction_10m,temperature_2m,cloud_cover",
         "daily": "temperature_2m_min,temperature_2m_max,precipitation_sum,snowfall_sum,"
                  "wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant,"
                  "cloud_cover_mean,sunshine_duration,sunrise,sunset",
@@ -266,6 +268,66 @@ def regler(w, m, flo, idag, time=12):
     return ut
 
 
+RETNING = {"N": "nord", "NØ": "nordøst", "Ø": "øst", "SØ": "sørøst", "S": "sør", "SV": "sørvest", "V": "vest", "NV": "nordvest"}
+BF = [(0.3, "stille"), (1.6, "flau vind"), (3.4, "svak vind"), (5.5, "lett bris"), (8, "laber bris"), (10.8, "frisk bris"),
+      (13.9, "liten kuling"), (17.2, "stiv kuling"), (20.8, "sterk kuling"), (24.5, "liten storm"), (28.5, "full storm"),
+      (32.7, "sterk storm"), (999, "orkan")]
+
+
+def bf(v):
+    return next(n for g, n in BF if v < g)
+
+
+def oppsummering(w, idag):
+    """Kort setning om dagen (kl. 07–23) basert på timeverdier."""
+    h = w["hourly"]
+    rows = [(int(t[11:13]), h["precipitation"][i] or 0, h["wind_speed_10m"][i], h["wind_direction_10m"][i],
+             (h.get("temperature_2m") or [None] * len(h["time"]))[i], (h.get("cloud_cover") or [None] * len(h["time"]))[i])
+            for i, t in enumerate(h["time"]) if t.startswith(idag.isoformat()) and 7 <= int(t[11:13]) <= 23]
+    if len(rows) < 4:
+        return ""
+    deler = []
+    # nedbør
+    vat = [r for r in rows if r[1] >= 0.3]
+    kald = all((r[4] is not None and r[4] <= 0.5) for r in vat) if vat else False
+    ord_ = "snø" if kald else "regn"
+    if not vat:
+        sky = [r[5] for r in rows if r[5] is not None and 9 <= r[0] <= 16]
+        snitt = sum(sky) / len(sky) if sky else 50
+        deler.append("Opphold hele dagen" + (" og mye sol" if snitt < 25 else " med sol og skyer" if snitt < 60 else ", men skyet"))
+    elif len(vat) >= 0.75 * len(rows):
+        deler.append(f"{ord_.capitalize()} det meste av dagen")
+    else:
+        forst, sist = vat[0][0], vat[-1][0]
+        if forst <= rows[0][0] + 1 and sist < rows[-1][0] - 2:
+            deler.append(f"{ord_.capitalize()} fram til rundt kl. {sist + 1:02d}, deretter opphold")
+        elif forst > rows[0][0] + 2 and sist >= rows[-1][0] - 1:
+            deler.append(f"Opphold først, {ord_} fra rundt kl. {forst:02d}")
+        elif sist - forst <= 4:
+            deler.append(f"Mest opphold, men {ord_} rundt kl. {forst:02d}–{sist + 1:02d}")
+        else:
+            deler.append(f"Byger med {ord_} innimellom")
+    # vind
+    ws = [r[2] for r in rows if r[2] is not None]
+    if ws:
+        tidlig = max([r[2] for r in rows if r[0] <= 13 and r[2] is not None] or [0])
+        sent = max([r[2] for r in rows if r[0] >= 15 and r[2] is not None] or [0])
+        maks_i = max(range(len(rows)), key=lambda i: rows[i][2] or 0)
+        retn = RETNING.get(cmp(rows[maks_i][3]), "")
+        if sent >= tidlig + 3:
+            deler.append(f"{bf(tidlig).capitalize()} som øker til {bf(sent)} fra {retn} i kveld")
+        elif tidlig >= sent + 3:
+            deler.append(f"{bf(tidlig).capitalize()} fra {retn}, avtar utover dagen")
+        else:
+            deler.append(f"{bf(max(ws)).capitalize()} fra {retn}")
+    # temperatur
+    tt = [r[4] for r in rows if r[4] is not None]
+    if tt:
+        lo, hi = round(min(tt)), round(max(tt))
+        deler.append(f"rundt {hi} °C" if lo == hi else f"{lo} til {hi} °C")
+    return ". ".join(deler[:2]) + (", " + deler[2] if len(deler) > 2 else "") + "."
+
+
 def morgen(w, m, tab, idag):
     d = w["daily"]
     i = 0
@@ -286,7 +348,8 @@ def morgen(w, m, tab, idag):
         bh = m["daily"].get("wave_height_max", [None])[0]
         if bh is not None:
             linjer.append(f"Bølger opptil {bh:.1f} m.".replace(".", ",", 1))
-    return "God morgen fra Sande", "\n".join(linjer)
+    sammen = oppsummering(w, idag)
+    return "God morgen fra Sande", ((sammen + "\n\n") if sammen else "") + "\n".join(linjer)
 
 
 def main():
