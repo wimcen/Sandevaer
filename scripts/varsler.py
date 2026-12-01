@@ -34,11 +34,19 @@ BAD_SJO, BAD_LUFT, BAD_SKY, BAD_VIND = 17, 18, 40, 6
 MORGEN_TIME = 7
 
 
-def get(url, as_json=True):
-    req = urllib.request.Request(url, headers={"User-Agent": "sandevaer-varsler/1.0"})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        b = r.read()
-    return json.loads(b) if as_json else b.decode()
+def get(url, as_json=True, forsok=4):
+    import time
+    req = urllib.request.Request(url, headers={"User-Agent": "sandevaer-varsler/1.0 (vaer.willemkooyman.com)"})
+    for i in range(forsok):
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                b = r.read()
+            return json.loads(b) if as_json else b.decode()
+        except Exception as e:
+            print(f"Forsøk {i + 1} feilet for {url.split('?')[0]}: {e}")
+            if i == forsok - 1:
+                raise
+            time.sleep(10 * (i + 1))
 
 
 def cmp(d):
@@ -228,7 +236,11 @@ def main():
     na = datetime.now(TZ)
     idag = na.date()
     st = load_state()
-    w, m = varsel_data()
+    try:
+        w, m = varsel_data()
+    except Exception as e:
+        print("Fikk ikke hentet værvarselet nå, prøver igjen neste time:", e)
+        return
     tab, flo = tidevann(datetime.combine(idag, datetime.min.time()), datetime.combine(idag + timedelta(days=3), datetime.min.time()))
 
     if test:
@@ -237,14 +249,18 @@ def main():
     if test or (MORGEN_TIME <= na.hour < MORGEN_TIME + 3 and st.get("morgen") != idag.isoformat()):
         tittel, tekst = morgen(w, m, tab, idag)
         send(topic, tittel, tekst, ["sunrise"], 2, idag.isoformat())
+        print("Morgenmelding sendt")
         if not test:
             st["morgen"] = idag.isoformat()
 
     for key, tittel, tekst, tags, prio, dato in regler(w, m, flo, idag, na.hour):
         if key in st["sendt"] or (key.startswith("vind-") and f"storm-{key[5:]}" in st["sendt"]):
             continue
-        send(topic, tittel, tekst, tags, prio, dato)
-        st["sendt"][key] = idag.isoformat()
+        try:
+            send(topic, tittel, tekst, tags, prio, dato)
+            st["sendt"][key] = idag.isoformat()
+        except Exception as e:
+            print("Kunne ikke sende", key, e)
 
     save_state(st, idag)
 
