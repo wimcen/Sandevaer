@@ -93,6 +93,61 @@ def save_state(st, idag):
         json.dump(st, f, ensure_ascii=False, indent=1)
 
 
+def met_data():
+    """Værvarsel fra MET/yr (Locationforecast) omgjort til samme format som Open-Meteo."""
+    from collections import defaultdict
+    from math import atan2, cos, radians, sin, degrees
+    j = get(f"https://api.met.no/weatherapi/locationforecast/2.0/complete?lat={LAT}&lon={LON}")
+    per_dag = defaultdict(lambda: {"t": [], "p": 0.0, "sno": 0.0, "ws": [], "wg": [], "wx": 0.0, "wy": 0.0, "c": [], "n": 0})
+    h = {"time": [], "precipitation": [], "wind_speed_10m": [], "wind_gusts_10m": [], "wind_direction_10m": []}
+    for e in j["properties"]["timeseries"]:
+        t = datetime.fromisoformat(e["time"].replace("Z", "+00:00")).astimezone(TZ)
+        det = e["data"]["instant"]["details"]
+        nxt = e["data"].get("next_1_hours") or e["data"].get("next_6_hours") or {}
+        p = (nxt.get("details") or {}).get("precipitation_amount") or 0.0
+        dag = per_dag[t.date().isoformat()]
+        temp, ws, wd = det.get("air_temperature"), det.get("wind_speed"), det.get("wind_from_direction")
+        wg = det.get("wind_speed_of_gust", ws)
+        dag["n"] += 1
+        if temp is not None:
+            dag["t"].append(temp)
+        dag["p"] += p
+        if temp is not None and temp <= 0.5:
+            dag["sno"] += p            # ca. 1 cm snø per mm nedbør
+        if ws is not None:
+            dag["ws"].append(ws); dag["wg"].append(wg or ws)
+            if wd is not None:
+                dag["wx"] += sin(radians(wd)) * ws; dag["wy"] += cos(radians(wd)) * ws
+        if det.get("cloud_area_fraction") is not None:
+            dag["c"].append(det["cloud_area_fraction"])
+        h["time"].append(t.strftime("%Y-%m-%dT%H:00")); h["precipitation"].append(p)
+        h["wind_speed_10m"].append(ws); h["wind_gusts_10m"].append(wg); h["wind_direction_10m"].append(wd)
+    dager = [d for d in sorted(per_dag) if per_dag[d]["n"] >= 3][:8]
+    D = {k: [] for k in ["time", "temperature_2m_min", "temperature_2m_max", "precipitation_sum", "snowfall_sum",
+                         "wind_speed_10m_max", "wind_gusts_10m_max", "wind_direction_10m_dominant",
+                         "cloud_cover_mean", "sunshine_duration", "sunrise", "sunset"]}
+    for d in dager:
+        x = per_dag[d]
+        D["time"].append(d)
+        D["temperature_2m_min"].append(min(x["t"]) if x["t"] else None)
+        D["temperature_2m_max"].append(max(x["t"]) if x["t"] else None)
+        D["precipitation_sum"].append(round(x["p"], 1))
+        D["snowfall_sum"].append(round(x["sno"], 1))
+        D["wind_speed_10m_max"].append(max(x["ws"]) if x["ws"] else None)
+        D["wind_gusts_10m_max"].append(max(x["wg"]) if x["wg"] else None)
+        D["wind_direction_10m_dominant"].append((degrees(atan2(x["wx"], x["wy"])) + 360) % 360 if (x["wx"] or x["wy"]) else None)
+        D["cloud_cover_mean"].append(sum(x["c"]) / len(x["c"]) if x["c"] else None)
+        D["sunshine_duration"].append(None)
+        D["sunrise"].append(None); D["sunset"].append(None)
+    try:  # soloppgang og -nedgang for i dag
+        sol = get(f"https://api.met.no/weatherapi/sunrise/3.0/sun?lat={LAT}&lon={LON}&date={dager[0]}&offset=+01:00", forsok=2)
+        pr = sol["properties"]
+        D["sunrise"][0] = pr["sunrise"]["time"][:16]; D["sunset"][0] = pr["sunset"]["time"][:16]
+    except Exception as e:
+        print("Fikk ikke soloppgang:", e)
+    return {"daily": D, "hourly": h, "kilde": "MET/yr"}
+
+
 def varsel_data():
     q = urllib.parse.urlencode({
         "latitude": LAT, "longitude": LON, "timezone": "Europe/Oslo", "wind_speed_unit": "ms",
@@ -102,11 +157,15 @@ def varsel_data():
                  "wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant,"
                  "cloud_cover_mean,sunshine_duration,sunrise,sunset",
     })
-    w = get("https://api.open-meteo.com/v1/forecast?" + q)
+    try:
+        w = met_data()
+    except Exception as e:
+        print("MET/yr feilet, prøver Open-Meteo:", e)
+        w = get("https://api.open-meteo.com/v1/forecast?" + q, forsok=2)
     try:
         m = get("https://marine-api.open-meteo.com/v1/marine?" + urllib.parse.urlencode({
             "latitude": SLAT, "longitude": SLON, "timezone": "Europe/Oslo", "forecast_days": 8,
-            "daily": "wave_height_max", "hourly": "sea_surface_temperature", "cell_selection": "sea"}))
+            "daily": "wave_height_max", "hourly": "sea_surface_temperature", "cell_selection": "sea"}), forsok=2)
     except Exception:
         m = None
     return w, m
@@ -216,8 +275,9 @@ def morgen(w, m, tab, idag):
         f"{vaer}. {d['temperature_2m_min'][i]:.0f} til {d['temperature_2m_max'][i]:.0f} °C.",
         f"Vind opptil {d['wind_speed_10m_max'][i]:.0f} m/s fra {cmp(d['wind_direction_10m_dominant'][i])}, kast {d['wind_gusts_10m_max'][i]:.0f} m/s.",
         f"Nedbør {p:.1f} mm.".replace(".", ",", 1) if p >= 0.1 else "Opphold.",
-        f"Sol opp {d['sunrise'][i][11:16]}, ned {d['sunset'][i][11:16]}.",
     ]
+    if d["sunrise"][i]:
+        linjer.append(f"Sol opp {d['sunrise'][i][11:16]}, ned {d['sunset'][i][11:16]}.")
     hoy = [t[11:16] for t, flag, v in tab if flag == "high" and t.startswith(idag.isoformat())]
     if hoy:
         linjer.append("Høyvann " + " og ".join(hoy) + ".")
