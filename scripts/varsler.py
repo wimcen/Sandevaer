@@ -272,7 +272,8 @@ def morgen(w, m, tab, idag):
     p, cl = d["precipitation_sum"][i] or 0, d["cloud_cover_mean"][i] or 0
     vaer = sky(cl).capitalize() + (", regn" if p >= 3 else ", litt regn" if p >= 0.5 else "")
     linjer = [
-        f"{vaer}. {d['temperature_2m_min'][i]:.0f} til {d['temperature_2m_max'][i]:.0f} °C.",
+        f"{vaer}. " + (f"Rundt {d['temperature_2m_max'][i]:.0f} °C." if round(d['temperature_2m_min'][i]) == round(d['temperature_2m_max'][i])
+                        else f"{d['temperature_2m_min'][i]:.0f} til {d['temperature_2m_max'][i]:.0f} °C."),
         f"Vind opptil {d['wind_speed_10m_max'][i]:.0f} m/s fra {cmp(d['wind_direction_10m_dominant'][i])}, kast {d['wind_gusts_10m_max'][i]:.0f} m/s.",
         f"Nedbør {p:.1f} mm.".replace(".", ",", 1) if p >= 0.1 else "Opphold.",
     ]
